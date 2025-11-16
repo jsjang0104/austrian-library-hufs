@@ -189,7 +189,7 @@ function Layout() {
             점심시간 12:00~13:00
           </div>
           <div className="element-developer">
-            <strong>개발자 정보</strong><br />독일어('23) private-contact@example.invalid<br />독일어('24) private-contact@example.invalid<br />Language&AI융합('24) ericyprivate-contact@example.invalid
+            <strong>홈페이지 개발자 정보</strong><br />독일어('23) private-contact@example.invalid<br />독일어('24) private-contact@example.invalid<br />Language&AI융합('24) ericyprivate-contact@example.invalid
           </div>
         </div>
       </footer>
