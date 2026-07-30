@@ -1,8 +1,10 @@
+/.private/
 # 1. 환경 변수 및 비밀 정보 (Secrets)
 ####################################
 # 모든 .env 파일 (루트 포함)
 .env
 backend/.env
+frontend/.env
 # .env.local 등 로컬 전용 설정 파일
 *.local
 # Django 로컬 설정 파일
