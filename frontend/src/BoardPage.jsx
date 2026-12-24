@@ -3,32 +3,14 @@
 // 공지사항
 //======================================================================
 //======================================================================
-import React, { useState, useEffect } from 'react';
-import http from './api/http';
+import React from 'react';
+import useNotices from './useNotices';
 import { Link } from 'react-router-dom';
 import ServerLoadingMessage from './ServerLoadingMessage';
 import ServerErrorMessage from './ServerErrorMessage';
 
 function BoardPage() {
-  const [notices, setNotices] = useState(null); 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const fetchNotices = async () => {
-      try {
-        setError(null);
-        setNotices(null);
-        setLoading(true);
-        const response = await http.get('/api/notices/');
-        setNotices(response.data); 
-      } catch (e) {
-        setError(e);
-      }
-      setLoading(false);
-    };
-    fetchNotices(); 
-  }, []); 
+  const { data: notices, loading, error } = useNotices();
 
   if (loading) {
     return (

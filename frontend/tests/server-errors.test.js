@@ -87,9 +87,94 @@ function assertRefreshGuidance() {
   assert.match(german, /Command\+Umschalt\+R/);
 }
 
+const notice = { notice_id: 7, title: '방학 중 운영 안내', post_date: '2026-12-24', view_count: 1, content: '운영 시간' };
+
+for (const path of ['/', '/board', '/notice/7']) {
+  test(`${path} loads notices without a reload when the server takes over a minute to wake up`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    let requests = 0;
+    transport = (config) => new Promise((resolve, reject) => {
+      requests++;
+      if (config.timeout && config.timeout < 70_000) {
+        setTimeout(() => reject(new axios.AxiosError('timeout', 'ECONNABORTED', config)), config.timeout);
+      } else {
+        setTimeout(() => resolve(response(config, path === '/notice/7' ? notice : [notice])), 70_000);
+      }
+    });
+    await open(path);
+    await act(async () => t.mock.timers.tick(30_000));
+    assert.ok(document.querySelector('main [role="status"]'), 'still loading after 30 seconds');
+    await act(async () => t.mock.timers.tick(40_000));
+    assert.equal(requests, 1, 'a slow response should not cause a duplicate request');
+    assert.match(document.querySelector('main').textContent, /방학 중 운영 안내/);
+    assert.equal(document.querySelector('main [role="alert"]'), null);
+  });
+}
+
+test('a notice retry shares the original wait limit when the server stays unavailable', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  transport = (config) => new Promise((_, reject) => {
+    setTimeout(() => reject(new axios.AxiosError('Network error', 'ERR_NETWORK', config)), 20_000);
+  });
+  await open('/');
+  await act(async () => t.mock.timers.tick(20_000));
+  assert.ok(document.querySelector('main [role="status"]'));
+  transport = (config) => new Promise((_, reject) => {
+    setTimeout(() => reject(new axios.AxiosError('timeout', 'ECONNABORTED', config)), config.timeout);
+  });
+  await act(async () => t.mock.timers.tick(2_000));
+  await act(async () => t.mock.timers.tick(53_000));
+  assertRefreshGuidance();
+});
+
+for (const [path, code, status] of [['/', 'ERR_NETWORK'], ['/board', 'ERR_BAD_RESPONSE', 503]]) {
+  test(`${path} recovers from an initial ${status ?? code} without refreshing`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    transport = async (config) => {
+      throw new axios.AxiosError('Unavailable', code, config, null, status ? { status } : undefined);
+    };
+    await open(path);
+    assert.ok(document.querySelector('main [role="status"]'));
+    transport = async (config) => response(config, [notice]);
+    await act(async () => t.mock.timers.tick(5_000));
+    assert.match(document.querySelector('main').textContent, /방학 중 운영 안내/);
+    assert.equal(document.querySelector('main [role="alert"]'), null);
+  });
+}
+
+test('leaving the home page cancels the pending notice retry', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let requests = 0;
+  transport = async (config) => {
+    requests++;
+    throw new axios.AxiosError('Network error', 'ERR_NETWORK', config);
+  };
+  await open('/');
+  assert.ok(document.querySelector('main [role="status"]'));
+  await act(async () => document.querySelector('a[href="/info"]').click());
+  await act(async () => t.mock.timers.tick(5_000));
+  assert.equal(requests, 1);
+});
+
+for (const [path, status] of [['/board', 403], ['/notice/7', 503]]) {
+  test(`${path} does not replay a failed ${status} request`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let requests = 0;
+    transport = async (config) => {
+      requests++;
+      throw new axios.AxiosError('Request failed', 'ERR_BAD_RESPONSE', config, null, { status });
+    };
+    await open(path);
+    assertRefreshGuidance();
+    await act(async () => t.mock.timers.tick(5_000));
+    assert.equal(requests, 1);
+  });
+}
+
 for (const path of ['/', '/board', '/notice/7', '/search?search=Kafka', '/search?search=Kafka&ai=1', '/mypage']) {
   for (const status of [null, 503]) {
-    test(`${path} shows bilingual refresh guidance when the API is ${status ?? 'offline'}`, async () => {
+    test(`${path} shows bilingual refresh guidance when the API is ${status ?? 'offline'}`, async (t) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
       if (path === '/mypage') {
         sessionStorage.setItem('accessToken', 'test-access');
         sessionStorage.setItem('userName', 'Reader');
@@ -98,6 +183,7 @@ for (const path of ['/', '/board', '/notice/7', '/search?search=Kafka', '/search
       if (status) transport = (config) => Promise.reject(new axios.AxiosError(
         'Service unavailable', 'ERR_BAD_RESPONSE', config, null, { ...response(config), status }));
       await open(path);
+      await act(async () => t.mock.timers.tick(5_000));
       assertRefreshGuidance();
       assert.doesNotMatch(document.querySelector('main').textContent, /검색 결과가 없습니다|대출 기록이 없습니다/);
     });

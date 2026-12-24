@@ -3,36 +3,15 @@
 // 공지사항 상세
 //======================================================================
 //======================================================================
-import React, { useState, useEffect } from 'react';
-import http from './api/http';
+import React from 'react';
+import useNotices from './useNotices';
 import { useParams, Link } from 'react-router-dom';
 import ServerLoadingMessage from './ServerLoadingMessage';
 import ServerErrorMessage from './ServerErrorMessage';
 
 function NoticeDetailPage() {
   const { noticeId } = useParams();
-  const [notice, setNotice] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const fetchNoticeDetail = async () => {
-      try {
-        setNotice(null);
-        setError(null);
-        setLoading(true);
-
-        const response = await http.get(`/api/notices/${noticeId}/`);
-        
-        setNotice(response.data);
-      } catch (e) {
-        setError(e);
-      }
-      setLoading(false);
-    };
-
-    fetchNoticeDetail();
-  }, [noticeId]); 
+  const { data: notice, loading, error } = useNotices(noticeId);
 
   if (loading) {
     return (

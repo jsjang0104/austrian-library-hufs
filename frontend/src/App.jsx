@@ -15,8 +15,8 @@ import MyPage from './Mypage';
 import mainBanner from './assets/main_banner.jpg';
 import './App.css';
 import { useAuth } from './AuthContext'; 
-import React, { useState, useEffect } from 'react';
-import http from './api/http'; 
+import React, { useState } from 'react';
+import useNotices from './useNotices';
 import BoardPage from './BoardPage';
 import NoticeDetailPage from './NoticeDetailPage';
 import SearchVisibility from './SearchVisibility';
@@ -25,29 +25,9 @@ import ServerErrorMessage from './ServerErrorMessage';
 
 
 function HomePage() {
-  const [notices, setNotices] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { data: notices, loading, error } = useNotices();
   const [keyword, setKeyword] = useState(''); 
   const navigate = useNavigate(); 
-
-  useEffect(() => {
-    const fetchNotices = async () => {
-      try {
-        setError(null);
-        setNotices(null);
-        setLoading(true);
-        
-        const response = await http.get('/api/notices/');
-        
-        setNotices(response.data);
-      } catch (e) {
-        setError(e);
-      }
-      setLoading(false);
-    };
-    fetchNotices();
-  }, []); 
 
   const handleMainSearch = (e) => {
     e.preventDefault();
