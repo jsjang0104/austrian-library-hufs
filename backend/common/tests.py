@@ -7,6 +7,21 @@ from django.test import SimpleTestCase, override_settings
 from rest_framework.test import APIClient
 
 
+class HealthCheckTests(SimpleTestCase):
+    # SimpleTestCase fails on database access, including session lookups.
+    def test_anonymous_probes_get_a_fresh_response_without_database_access(self):
+        for method, body in (("GET", b"ok"), ("HEAD", b"")):
+            with self.subTest(method=method):
+                response = self.client.generic(method, "/health/", secure=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.content, body)
+                self.assertIn("no-store", response["Cache-Control"])
+
+    def test_health_check_rejects_writes(self):
+        response = self.client.post("/health/", secure=True)
+        self.assertEqual(response.status_code, 405)
+
+
 class DeploymentSecurityTests(SimpleTestCase):
     def test_cors_allows_only_the_library_origin(self):
         client = APIClient()
