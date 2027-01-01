@@ -9,10 +9,35 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
-from .models import Book
-from .serializers import BookSerializer, SearchSerializer, SmartSearchSerializer
+from .models import Book, Notice
+from .serializers import (
+    BookSerializer, NoticeDetailSerializer, NoticeSerializer, SearchSerializer,
+    SmartSearchSerializer,
+)
 
 logger = logging.getLogger(__name__)
+
+
+class NoticeViewSet(viewsets.ReadOnlyModelViewSet):
+    http_method_names = ["get", "head", "options"]
+    lookup_value_regex = r"[1-9][0-9]{0,9}"
+    queryset = Notice.objects.all()
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        if self.action == "list":
+            return self.queryset.defer("content")
+        return super().get_queryset()
+
+    def get_serializer_class(self):
+        return NoticeDetailSerializer if self.action == "retrieve" else NoticeSerializer
+
+    def retrieve(self, request, *args, **kwargs):
+        notice = self.get_object()
+        if request.method == "GET":
+            Notice.objects.filter(pk=notice.pk).update(view_count=models.F("view_count") + 1)
+            notice.refresh_from_db(fields=["view_count"])
+        return Response(self.get_serializer(notice).data)
 
 
 class BookViewSet(viewsets.ReadOnlyModelViewSet):

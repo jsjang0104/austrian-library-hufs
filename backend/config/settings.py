@@ -47,7 +47,7 @@ CORS_ALLOWED_ORIGINS = config(
 )
 if DEBUG:
     CORS_ALLOWED_ORIGINS += ["http://localhost:5173", "http://127.0.0.1:5173"]
-CORS_URLS_REGEX = r"^/api/books/.*$"
+CORS_URLS_REGEX = r"^/api/(?:books|notices)/.*$"
 CORS_ALLOW_METHODS = ("GET", "HEAD", "OPTIONS")
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

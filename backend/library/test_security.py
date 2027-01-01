@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework.throttling import ScopedRateThrottle
 
 from library import search_service
-from library.models import Book
+from library.models import Book, Notice
 from library.test_utils import IsolatedSearchIndexMixin
 
 
@@ -16,7 +16,7 @@ class RetiredRouteTests(SimpleTestCase):
         for path in (
             '/admin/', '/manager/managers/', '/api/members/', '/api/members/1/',
             '/api/members/token/', '/api/token/', '/api/token/refresh/', '/api/token/logout/',
-            '/api/loans/', '/api/loans/checkout/', '/api/loans/1/checkin/', '/api/notices/',
+            '/api/loans/', '/api/loans/checkout/', '/api/loans/1/checkin/',
         ):
             for method in ('GET', 'POST'):
                 with self.subTest(path=path, method=method):
@@ -37,8 +37,8 @@ class CatalogSecurityTests(IsolatedSearchIndexMixin, TestCase):
         cache.clear()
         self.addCleanup(cache.clear)
 
-    def test_database_contains_only_the_catalog_and_migration_history(self):
-        self.assertEqual(set(connection.introspection.table_names()), {'BOOK', 'django_migrations'})
+    def test_fresh_database_contains_only_catalog_notices_and_migration_history(self):
+        self.assertEqual(set(connection.introspection.table_names()), {'BOOK', 'NOTICE', 'django_migrations'})
         with connection.cursor() as cursor:
             columns = connection.introspection.get_table_description(cursor, 'BOOK')
         self.assertEqual({column.name for column in columns},
@@ -101,3 +101,47 @@ class CatalogSecurityTests(IsolatedSearchIndexMixin, TestCase):
         self.assertEqual(len(configured_timeouts), 1)
         self.assertIsNotNone(configured_timeouts[0])
         self.assertLessEqual(configured_timeouts[0], 10)
+
+
+class PublicNoticeTests(TestCase):
+    summary_fields = {'notice_id', 'title', 'post_date', 'view_count'}
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.original = (
+            '개설 안내\r\n- 홈페이지 개발: 비공개1\r\n'
+            '- 도서관 공간 개편 및 도서 데이터베이스 구축: 비공개2\r\n\r\n이용 안내'
+        )
+        Notice.objects.create(notice_id=1, title='개설', content=cls.original)
+        Notice.objects.create(notice_id=2, title='운영', content='- 운영시간: 09시')
+
+    def test_list_only_includes_public_summary(self):
+        origin = 'https://austrian-library-hufs.vercel.app'
+        response = self.client.get('/api/notices/', HTTP_ORIGIN=origin)
+        self.assertEqual(response['Access-Control-Allow-Origin'], origin)
+        self.assertNotIn('Access-Control-Allow-Credentials', response)
+        self.assertFalse(response.cookies)
+        self.assertEqual([item['notice_id'] for item in response.json()], [2, 1])
+        for item in response.json():
+            self.assertEqual(set(item), self.summary_fields)
+            self.assertEqual(item['view_count'], 0)
+
+    def test_detail_hides_student_credits_and_keeps_original(self):
+        self.client.head('/api/notices/1/')
+        response = self.client.get('/api/notices/1/')
+        self.assertFalse(response.cookies)
+        data = response.json()
+        self.assertEqual(set(data), self.summary_fields | {'content'})
+        self.assertEqual(data['view_count'], 1)
+        self.assertNotIn('비공개', data['content'])
+        self.assertIn('이용 안내', data['content'])
+        self.assertEqual(Notice.objects.get(pk=1).content, self.original)
+        self.assertEqual(self.client.get('/api/notices/2/').json()['content'], '- 운영시간: 09시')
+
+    def test_notices_deny_writes_and_unknown_details(self):
+        for path in ('/api/notices/', '/api/notices/1/'):
+            for method in ('POST', 'PATCH', 'PUT', 'DELETE'):
+                with self.subTest(path=path, method=method):
+                    self.assertEqual(self.client.generic(method, path).status_code, 405)
+        for key in ('3', 'invalid', '0'):
+            self.assertEqual(self.client.get(f'/api/notices/{key}/').status_code, 404)

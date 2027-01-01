@@ -72,3 +72,17 @@ class Book(models.Model):
                     "modification_date"
                 }
         super().save(*args, **kwargs)
+
+
+class Notice(models.Model):
+    """Public notice columns only. The existing staff relationship stays private."""
+
+    notice_id = models.AutoField(primary_key=True)
+    title = models.CharField(max_length=255)
+    content = models.TextField()
+    post_date = models.DateTimeField(auto_now_add=True)
+    view_count = models.IntegerField(default=0)
+
+    class Meta:
+        db_table = "NOTICE"
+        ordering = ["-post_date", "-notice_id"]
