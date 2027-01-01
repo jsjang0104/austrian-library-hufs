@@ -1,16 +1,20 @@
-// Preserve bookmarks shared before the switch from HashRouter to BrowserRouter.
-export function migrateLegacyHashRoute() {
-  const { hash, origin } = window.location;
-  if (!hash.startsWith('#/')) return;
-
-  let target;
-  try {
-    target = new URL(hash.slice(1), origin);
-  } catch {
-    return;
+// Remove only keys used by previous releases, including the original e-mail field.
+export function clearLegacyStorage() {
+  for (const store of ['localStorage', 'sessionStorage']) {
+    try {
+      const storage = window[store];
+      for (const key of ['accessToken', 'refreshToken', 'userName', 'userSid', 'userRole', 'userEmail']) {
+        storage.removeItem(key);
+      }
+    } catch {
+      // Storage may be blocked by browser privacy settings. Search works without it.
+    }
   }
-  // A fragment must never turn into a redirect to a different site.
-  if (target.origin !== origin) return;
-  // Keep the verified absolute URL: a normalized path may start with '//'.
-  window.history.replaceState(window.history.state, '', target.href);
+}
+
+// Keep old search bookmarks. Never turn arbitrary fragments into redirects.
+export function migrateLegacyHashRoute() {
+  const { hash } = window.location;
+  if (!/^#\/search\/?(?:\?|$)/.test(hash)) return;
+  window.history.replaceState(window.history.state, '', hash.slice(1));
 }

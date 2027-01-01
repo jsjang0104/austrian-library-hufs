@@ -2,130 +2,90 @@ from unittest.mock import patch
 
 import numpy as np
 from django.core.cache import cache
-from django.test import TestCase
-from rest_framework.test import APIClient
+from django.db import connection
+from django.test import SimpleTestCase, TestCase
+from rest_framework.throttling import ScopedRateThrottle
 
 from library import search_service
-from library.models import Book, Loan, Notice
+from library.models import Book
 from library.test_utils import IsolatedSearchIndexMixin
-from manager.models import Manager
-from members.models import Member
 
 
-class LibrarySecurityTests(IsolatedSearchIndexMixin, TestCase):
+class RetiredRouteTests(SimpleTestCase):
+    def test_removed_routes_return_404_without_database_access(self):
+        for path in (
+            '/admin/', '/manager/managers/', '/api/members/', '/api/members/1/',
+            '/api/members/token/', '/api/token/', '/api/token/refresh/', '/api/token/logout/',
+            '/api/loans/', '/api/loans/checkout/', '/api/loans/1/checkin/', '/api/notices/',
+        ):
+            for method in ('GET', 'POST'):
+                with self.subTest(path=path, method=method):
+                    self.assertEqual(self.client.generic(method, path).status_code, 404)
+
+
+class CatalogSecurityTests(IsolatedSearchIndexMixin, TestCase):
+    public_fields = {
+        'book_id', 'call_number', 'title', 'author', 'language', 'category', 'location',
+        'search_text', 'translated_title', 'translated_author',
+    }
+
     def setUp(self):
         super().setUp()
-        self.member = Member.objects.create_user(
-            sid=101, name='Reader', email='reader@example.com', password='Random-passphrase-42!'
-        )
-        self.other = Member.objects.create_user(
-            sid=102, name='Other', email='other@example.com', password='Random-passphrase-42!'
-        )
-        self.manager = Manager.objects.create(manager_sid=self.other)
-        self.book = Book.objects.create(
-            call_number='SEC-1', title='Security book', registrar_manager=self.manager,
-            modification_manager=self.manager,
-        )
-        self.client = APIClient()
-        self.client.force_authenticate(self.member)
+        self.book = Book.objects.create(call_number='SEC-1', title='Security book')
+        self.detail_url = f'/api/books/{self.book.pk}/'
         self.hf.reset_mock()
         cache.clear()
+        self.addCleanup(cache.clear)
 
-    def test_generic_create_cannot_attribute_loan_to_another_member(self):
-        response = self.client.post('/api/loans/', {
-            'member': self.other.pk, 'book': self.book.pk,
-        })
-        self.assertEqual(response.status_code, 405)
-        self.assertFalse(Loan.objects.exists())
-        self.book.refresh_from_db()
-        self.assertEqual(self.book.status, Book.Status.AVAILABLE)
+    def test_database_contains_only_the_catalog_and_migration_history(self):
+        self.assertEqual(set(connection.introspection.table_names()), {'BOOK', 'django_migrations'})
+        with connection.cursor() as cursor:
+            columns = connection.introspection.get_table_description(cursor, 'BOOK')
+        self.assertEqual({column.name for column in columns},
+                         self.public_fields | {'registration_date', 'modification_date'})
 
-    def test_generic_update_and_delete_cannot_tamper_with_loan_history(self):
-        loan = Loan.objects.create(member=self.member, book=self.book)
-        original_due_date = loan.due_date
-        for method in ('patch', 'put', 'delete'):
-            with self.subTest(method=method):
-                response = getattr(self.client, method)(f'/api/loans/{loan.pk}/', {
-                    'member': self.other.pk, 'book': self.book.pk,
-                    'due_date': '2099-01-01T00:00:00Z',
-                })
-                self.assertEqual(response.status_code, 405)
-        loan.refresh_from_db()
-        self.assertEqual(loan.member_id, self.member.pk)
-        self.assertEqual(loan.due_date, original_due_date)
+    def test_every_catalog_response_contains_only_public_book_fields(self):
+        for url in ('/api/books/', self.detail_url, '/api/books/smart_search/?q=security'):
+            with self.subTest(url=url):
+                response = self.client.get(url, HTTP_AUTHORIZATION='Bearer invalid')
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response['Content-Type'], 'application/json')
+                self.assertFalse(response.cookies)
+                book = response.json() if url == self.detail_url else response.json()[0]
+                self.assertEqual(set(book), self.public_fields)
+                self.assertEqual(book['book_id'], self.book.pk)
 
-    def test_other_members_checkin_is_not_found(self):
-        loan = Loan.objects.create(member=self.other, book=self.book)
-        response = self.client.post(f'/api/loans/{loan.pk}/checkin/')
-        self.assertEqual(response.status_code, 404)
-        loan.refresh_from_db()
-        self.assertIsNone(loan.return_date)
+    def test_api_has_no_browsable_html_renderer(self):
+        self.assertEqual(self.client.get('/api/books/', HTTP_ACCEPT='text/html').status_code, 406)
 
-    def test_invalid_book_ids_return_validation_error(self):
-        for book_id in ('not-a-number', -1, 0, True, 1.5, [], {}, 2**64):
-            with self.subTest(book_id=book_id):
-                response = self.client.post('/api/loans/checkout/', {'book_id': book_id}, format='json')
-                self.assertEqual(response.status_code, 400)
-        self.assertFalse(Loan.objects.exists())
+    def test_api_rejects_all_writes(self):
+        for url in ('/api/books/', self.detail_url, '/api/books/smart_search/'):
+            for method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+                with self.subTest(url=url, method=method):
+                    response = self.client.generic(method, url, data=b'{}', content_type='application/json')
+                    self.assertEqual(response.status_code, 405)
+        self.assertEqual(Book.objects.count(), 1)
+        self.hf.assert_not_called()
 
-    def test_lost_book_cannot_be_checked_out(self):
-        Book.objects.filter(pk=self.book.pk).update(status=Book.Status.LOST)
-        response = self.client.post('/api/loans/checkout/', {'book_id': self.book.pk})
-        self.assertEqual(response.status_code, 400)
-        self.assertFalse(Loan.objects.exists())
+    def test_excessive_input_is_rejected_before_inference(self):
+        for path, key in (('/api/books/', 'search'), ('/api/books/smart_search/', 'q')):
+            for query in ('x' * 501, ' '.join(['x'] * 25)):
+                with self.subTest(path=path, length=len(query)):
+                    response = self.client.get(path, {key: query})
+                    self.assertEqual(response.status_code, 400)
+        self.hf.assert_not_called()
 
-    def test_checkout_and_checkin_preserve_state_without_external_inference(self):
-        response = self.client.post('/api/loans/checkout/', {'book_id': self.book.pk})
-        self.assertEqual(response.status_code, 201)
-        loan = Loan.objects.get(pk=response.data['loan_id'])
-        self.assertEqual(loan.member_id, self.member.pk)
-        self.assertEqual((loan.due_date - loan.loan_date).days, 13)
-        self.book.refresh_from_db()
-        self.assertEqual(self.book.status, Book.Status.ON_LOAN)
-        duplicate = self.client.post('/api/loans/checkout/', {'book_id': self.book.pk})
-        self.assertEqual(duplicate.status_code, 400)
-        response = self.client.post(f'/api/loans/{loan.pk}/checkin/')
-        self.assertEqual(response.status_code, 200)
-        self.book.refresh_from_db()
-        loan.refresh_from_db()
-        self.assertEqual(self.book.status, Book.Status.AVAILABLE)
-        self.assertIsNotNone(loan.return_date)
-        self.assertEqual(self.client.post(f'/api/loans/{loan.pk}/checkin/').status_code, 400)
-        self.assertEqual(self.hf.call_count, 0)
-
-    def test_embedding_text_changes_still_refresh_the_index(self):
-        self.book.title = 'Changed title'
-        self.book.save(update_fields=['title'])
-        self.assertEqual(search_service.get_index().ntotal, 1)
-        self.assertEqual(self.hf.call_count, 1)
-
-    def test_public_catalog_and_notices_do_not_disclose_staff_student_ids(self):
-        notice = Notice.objects.create(title='Library news', content='Opening hours', manager=self.manager)
-        self.client.force_authenticate(None)
-        book_response = self.client.get(f'/api/books/{self.book.pk}/')
-        notice_response = self.client.get(f'/api/notices/{notice.pk}/')
-        self.assertEqual(book_response.status_code, 200)
-        self.assertEqual(notice_response.status_code, 200)
-        self.assertNotIn('registrar_manager', book_response.data)
-        self.assertNotIn('modification_manager', book_response.data)
-        self.assertNotIn('manager', notice_response.data)
-
-    def test_smart_search_rejects_oversized_input_before_inference(self):
-        self.client.force_authenticate(None)
-        response = self.client.get('/api/books/smart_search/', {'q': 'x' * 501})
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.hf.call_count, 0)
+    def test_smart_search_requires_a_nonblank_query(self):
+        for params in ({}, {'q': '  '}):
+            self.assertEqual(self.client.get('/api/books/smart_search/', params).status_code, 400)
+        self.hf.assert_not_called()
 
     def test_smart_search_rate_limit_blocks_repeated_anonymous_inference(self):
-        self.client.force_authenticate(None)
-        from rest_framework.throttling import ScopedRateThrottle
+        self.assertEqual(ScopedRateThrottle.THROTTLE_RATES['smart_search'], '30/min')
         with patch.dict(ScopedRateThrottle.THROTTLE_RATES, {'smart_search': '2/min'}):
-            first = self.client.get('/api/books/smart_search/', {'q': 'security'})
-            second = self.client.get('/api/books/smart_search/', {'q': 'security'})
-            third = self.client.get('/api/books/smart_search/', {'q': 'security'})
-        self.assertEqual(first.status_code, 200)
-        self.assertEqual(second.status_code, 200)
-        self.assertEqual(third.status_code, 429)
+            for expected in (200, 200, 429):
+                response = self.client.get('/api/books/smart_search/', {'q': 'security'})
+                self.assertEqual(response.status_code, expected)
         self.assertEqual(self.hf.call_count, 2)
 
     def test_hf_requests_have_a_bounded_timeout(self):

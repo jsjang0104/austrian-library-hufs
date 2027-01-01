@@ -15,8 +15,13 @@ backend/.env
 settings_local.py
 
 # 데이터베이스 파일
-db.sqlite3
-backend/dq.sqlite3
+*.sqlite3
+*.sqlite3-*
+*.sql
+*.dump
+
+# 개인 기록과 비공개 자료는 로컬에서만 보관
+/.private/
 
 # 검색 인덱스 등 DB로부터 재생성 가능한 산출물
 backend/media/*
@@ -33,6 +38,7 @@ pnpm-debug.log*
 lerna-debug.log*
 # Django 백엔드 로그 폴더
 backend/logs/
+backend/staticfiles/
 
 ## 3. 의존성 및 빌드 결과물 (Node.js/Vite)
 ##########################

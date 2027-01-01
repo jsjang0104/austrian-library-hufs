@@ -1,45 +1,37 @@
 from rest_framework import serializers
-from .models import Book, Loan, Notice
+
+from .models import Book
+
 
 class BookSerializer(serializers.ModelSerializer):
     class Meta:
         model = Book
-        fields = '__all__'
-        extra_kwargs = {
-            'registrar_manager': {'write_only': True},
-            'modification_manager': {'write_only': True},
-        }
-
-class LoanSerializer(serializers.ModelSerializer):
-    book_title = serializers.ReadOnlyField(source='book.title')
-    book_author = serializers.ReadOnlyField(source='book.author')
-    overdue_days = serializers.IntegerField(read_only=True)
-
-    class Meta:
-        model = Loan
-        fields = [
-            'loan_id', 
-            'member', 
-            'book', 
-            'book_title',   
-            'book_author',  
-            'loan_date', 
-            'due_date', 
-            'return_date', 
-            'overdue_days'
-        ]
+        fields = (
+            "book_id",
+            "call_number",
+            "title",
+            "author",
+            "category",
+            "language",
+            "location",
+            "translated_title",
+            "translated_author",
+            "search_text",
+        )
         read_only_fields = fields
 
-class CheckoutSerializer(serializers.Serializer):
-    book_id = serializers.IntegerField(min_value=1, max_value=2147483647)
+
+def limit_search_terms(value):
+    # Each word adds one SQL condition per field, including spelling variants.
+    if len(value.split()) > 24:
+        raise serializers.ValidationError("검색어는 24단어까지 입력할 수 있습니다.")
+
+
+class SearchSerializer(serializers.Serializer):
+    search = serializers.CharField(
+        max_length=500, allow_blank=True, default="", validators=[limit_search_terms]
+    )
 
 
 class SmartSearchSerializer(serializers.Serializer):
-    q = serializers.CharField(max_length=500)
-
-
-class NoticeSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Notice
-        fields = '__all__'
-        extra_kwargs = {'manager': {'write_only': True}}
+    q = serializers.CharField(max_length=500, validators=[limit_search_terms])

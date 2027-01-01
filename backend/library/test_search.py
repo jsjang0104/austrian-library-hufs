@@ -62,9 +62,12 @@ class BookKeywordSearchTests(TestCase):
                 self.assertEqual(self.search(query), {'DE-UMLAUT'})
 
     def test_catalog_filters_still_apply(self):
-        Book.objects.filter(call_number='KO-SPACED').update(language='KR', status='ON_LOAN')
-        self.assertEqual(self.search('독일 문인들', language='KR', status='ON_LOAN'), {'KO-SPACED'})
-        self.assertEqual(self.search('독일 문인들', category='Literatur'), set())
+        Book.objects.filter(call_number='KO-SPACED').update(language='KR', category='Literatur')
+        for smart in (False, True):
+            with self.subTest(smart=smart):
+                self.assertEqual(self.search('독일 문인들', smart, language='KR'), {'KO-SPACED'})
+                self.assertEqual(self.search('독일 문인들', smart, category='Literatur'), {'KO-SPACED'})
+                self.assertEqual(self.search('독일 문인들', smart, language='DE', category='Literatur'), set())
 
     def test_blank_search_keeps_the_full_catalog(self):
         self.assertEqual(len(self.search(' \t\n ')), 11)
@@ -93,3 +96,10 @@ class BookKeywordSearchTests(TestCase):
         results = [book['call_number'] for book in response.json()]
         self.assertEqual(set(results[:2]), {'KO-JOINED', 'KO-SPACED'})
         self.assertEqual(results[2:], ['TRANSLATED', 'DE-OTHER'])
+
+    def test_smart_search_keeps_direct_and_translated_matches_when_inference_fails(self):
+        with patch('library.search_service.vector_search', side_effect=TimeoutError):
+            response = self.client.get('/api/books/smart_search/', {'q': '독일 문인들'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({book['call_number'] for book in response.json()},
+                         {'KO-JOINED', 'KO-SPACED', 'TRANSLATED'})

@@ -1,104 +1,89 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import http from './api/http';
-import './App.css';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import ServerLoadingMessage from './ServerLoadingMessage';
 import ServerErrorMessage from './ServerErrorMessage';
 
-function Search() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialQuery = searchParams.get('search') || '';
-  const initialAI = searchParams.get('ai') === '1';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const PAGE_SIZE = 10;
+const LANG_MAP = {
+  KR: '한국어', Korean: '한국어',
+  DE: '독일어', Deutsch: '독일어',
+  EN: '영어', English: '영어',
+  ETC: '기타',
+};
+const CATEGORY_MAP = {
+  Literatur: '문학',
+  Sprachwissenschaft: '어학',
+  Geschichte: '역사',
+  Sozialwissenschaften: '사회과학',
+  Sonstiges: '기타',
+};
 
-  const [keyword, setKeyword] = useState(initialQuery);
+function Search() {
+  const [params, setParams] = useSearchParams();
+  // The route key changes even when retrying the same search.
+  const { key } = useLocation();
+  const query = params.get('search') || '';
+  const aiSearch = params.get('ai') === '1';
+  const selectedLang = params.get('language') || '';
+  const selectedCategory = params.get('category') || '';
+  const searched = params.has('search') || Boolean(selectedLang || selectedCategory);
+
+  const [keyword, setKeyword] = useState(query);
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  const [searched, setSearched] = useState(false);
-
-  const [aiSearch, setAiSearch] = useState(initialAI);
-
-  const [selectedLang, setSelectedLang] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [expandedBookId, setExpandedBookId] = useState(null);
-  const PAGE_SIZE = 10;
-  const STATUS_MAP = {
-    'AVAILABLE': '대출 가능', 'available': '대출 가능',
-    'ON_LOAN': '대출 중',     'loaned': '대출 중',
-    'LOST': '분실',          'lost': '분실'
-  };
-
-  const LANG_MAP = {
-    'KR': '한국어', 'Korean': '한국어',
-    'DE': '독일어', 'Deutsch': '독일어',
-    'EN': '영어',   'English': '영어',
-    'ETC': '기타'
-  };
-
-  const CATEGORY_MAP = {
-    'Literatur': '문학',
-    'Sprachwissenschaft': '어학',
-    'Geschichte': '역사',
-    'Sozialwissenschaften': '사회과학',
-    'Sonstiges': '기타'
-  };
-
-  const clean = (params) =>
-    Object.fromEntries(Object.entries(params).filter(([, value]) => value !== ''));
-
-  const fetchBooks = async (searchKeyword, useAI) => {
-    try {
-      setError(false);
-      setLoading(true);
-      const filters = {
-        language: selectedLang,
-        category: selectedCategory,
-        status: selectedStatus
-      };
-
-      const response = searchKeyword && useAI
-        ? await http.get('/api/books/smart_search/', {
-            params: clean({ q: searchKeyword, ...filters })
-          })
-        : await http.get('/api/books/', {
-            params: clean({ search: searchKeyword, ...filters })
-          });
-
-      setBooks(response.data);
-      setSearched(true);
-      setCurrentPage(1);
-      setExpandedBookId(null);
-
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   useEffect(() => {
-    if (initialQuery) fetchBooks(initialQuery, initialAI);
-  }, []);
+    setKeyword(query);
+    setError(false);
+    setLoading(searched);
+    setBooks([]);
+    setCurrentPage(1);
+    setExpandedBookId(null);
+    if (!searched) return;
 
-  useEffect(() => {
-    if (searched || keyword || selectedLang || selectedCategory || selectedStatus) {
-      fetchBooks(keyword, aiSearch);
+    const smart = query && aiSearch;
+    const url = new URL(smart ? '/api/books/smart_search/' : '/api/books/', API_URL);
+    if (query) url.searchParams.set(smart ? 'q' : 'search', query);
+    if (selectedLang) url.searchParams.set('language', selectedLang);
+    if (selectedCategory) url.searchParams.set('category', selectedCategory);
+
+    // Render may take over a minute to wake up on the first request.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 75_000);
+    let active = true;
+    async function load() {
+      try {
+        const response = await fetch(url, { signal: controller.signal, credentials: 'omit' });
+        if (!response.ok) throw new Error('Search failed');
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error('Invalid search results');
+        if (active) setBooks(data);
+      } catch {
+        if (active) setError(true);
+      } finally {
+        clearTimeout(timeout);
+        if (active) setLoading(false);
+      }
     }
-  }, [selectedLang, selectedCategory, selectedStatus]);
+    load();
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [key, query, aiSearch, selectedLang, selectedCategory, searched]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    setAiSearch(false);
-    setSearchParams({ search: keyword });
-    fetchBooks(keyword, false);
-  };
-
-  const handleAISearch = () => {
-    setAiSearch(true);
-    if (keyword.trim()) fetchBooks(keyword, true);
-  };
+  function search(ai, language = selectedLang, category = selectedCategory) {
+    const next = { search: keyword.trim() };
+    if (ai && next.search) next.ai = '1';
+    if (language) next.language = language;
+    if (category) next.category = category;
+    setParams(next);
+  }
 
   const goToPage = (page) => {
     setExpandedBookId(null);
@@ -134,17 +119,20 @@ function Search() {
   };
 
   return (
-    <main className="main-content info-page">
-      <br /><br />
+    <main className="main-content">
+      <meta name="robots" content="noindex, follow" />
       <h1>자료 검색</h1>
 
-      <div className="info-section search-wrapper">
-        <form onSubmit={handleSearch} className="library-search-form">
-
+      <div className="search-wrapper">
+        <form role="search" className="library-search-form" onSubmit={(event) => {
+          event.preventDefault();
+          search(false);
+        }}>
           <div className="search-row">
-            <input 
-              type="text" 
-              placeholder="도서명, 저자, 청구기호 등을 입력하세요" 
+            <input
+              type="search"
+              aria-label="자료 검색"
+              placeholder="도서명, 저자, 청구기호 등을 입력하세요"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               className="search-input-lg"
@@ -153,7 +141,8 @@ function Search() {
             <button
               type="button"
               className={`ai-search-btn${aiSearch ? ' active' : ''}`}
-              onClick={handleAISearch}
+              onClick={() => search(true)}
+              disabled={!keyword.trim()}
               title="AI 검색 모드: 의미 기반 하이브리드 검색을 사용합니다 (몇 초 정도 걸릴 수 있어요)"
             >
               ✦ AI 검색
@@ -161,9 +150,10 @@ function Search() {
           </div>
 
           <div className="filter-group">
-            <select 
-              value={selectedLang} 
-              onChange={(e) => setSelectedLang(e.target.value)}
+            <select
+              value={selectedLang}
+              aria-label="언어"
+              onChange={(e) => search(aiSearch, e.target.value)}
               className="search-input-lg"
             >
               <option value="">-- 언어 전체 --</option>
@@ -173,9 +163,10 @@ function Search() {
               <option value="ETC">기타</option>
             </select>
 
-            <select 
-              value={selectedCategory} 
-              onChange={(e) => setSelectedCategory(e.target.value)}
+            <select
+              value={selectedCategory}
+              aria-label="분야"
+              onChange={(e) => search(aiSearch, selectedLang, e.target.value)}
               className="search-input-lg"
             >
               <option value="">-- 분야 전체 --</option>
@@ -185,23 +176,11 @@ function Search() {
               <option value="Sozialwissenschaften">사회과학</option>
               <option value="Sonstiges">기타</option>
             </select>
-
-            <select 
-              value={selectedStatus} 
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="search-input-lg"
-            >
-              <option value="">-- 상태 전체 --</option>
-              <option value="AVAILABLE">대출 가능</option>
-              <option value="ON_LOAN">대출 중</option>
-              <option value="LOST">분실</option>
-            </select>
           </div>
-
         </form>
       </div>
 
-      <div className="info-section">
+      <div>
         <h2>검색 결과</h2>
         {loading ? (
           <ServerLoadingMessage />
@@ -217,44 +196,38 @@ function Search() {
                 <thead>
                   <tr>
                     <th width="15%">청구기호</th>
-                    <th width="30%">제목</th>
+                    <th width="40%">제목</th>
                     <th width="15%">저자</th>
                     <th width="10%">언어</th>
                     <th width="10%">분야</th>
                     <th width="10%">위치</th>
-                    <th width="10%">상태</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {books && books.length > 0 ? (
+                  {books.length > 0 ? (
                     books.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((book) => {
-                      const bookId = book.id || book.book_id;
+                      const bookId = book.book_id;
                       const isExpanded = expandedBookId === bookId;
                       return (
                         <React.Fragment key={bookId}>
                           <tr
                             className="book-row"
                             onClick={() => toggleRow(bookId)}
-                            aria-expanded={isExpanded}
                           >
                             <td>{book.call_number}</td>
-                            <td className="text-left">{book.title}</td>
+                            <td className="text-left">
+                              <button type="button" className="book-title" aria-expanded={isExpanded}>
+                                {book.title}
+                              </button>
+                            </td>
                             <td>{book.author || '-'}</td>
                             <td>{LANG_MAP[book.language] || book.language}</td>
                             <td>{CATEGORY_MAP[book.category] || book.category}</td>
                             <td>{book.location || '-'}</td>
-                            <td>
-                              <span className={`status-badge ${
-                                (book.status === 'AVAILABLE' || book.status === 'available')
-                                ? 'available' : 'borrowed'
-                              }`}>
-                                {STATUS_MAP[book.status] || book.status}
-                              </span>
-                            </td>
                           </tr>
                           {isExpanded && (
                             <tr className="book-detail-row">
-                              <td colSpan="7" className="book-detail-cell">
+                              <td colSpan="6" className="book-detail-cell">
                                 {renderBookDetail(book)}
                               </td>
                             </tr>
@@ -264,7 +237,7 @@ function Search() {
                     })
                   ) : (
                     <tr>
-                      <td colSpan="7" className="no-result">
+                      <td colSpan="6" className="no-result">
                         {searched ? "검색 결과가 없습니다." : "검색어를 입력해 주세요."}
                       </td>
                     </tr>
@@ -291,6 +264,7 @@ function Search() {
                   <button
                     className="page-btn"
                     onClick={() => goToPage(currentPage - 1)}
+                    aria-label="이전 페이지"
                     disabled={currentPage === 1}
                   >
                     &lt;
@@ -301,6 +275,7 @@ function Search() {
                     ) : (
                       <button
                         key={page}
+                        aria-current={currentPage === page ? 'page' : undefined}
                         className={`page-btn ${currentPage === page ? 'active' : ''}`}
                         onClick={() => goToPage(page)}
                       >
@@ -311,6 +286,7 @@ function Search() {
                   <button
                     className="page-btn"
                     onClick={() => goToPage(currentPage + 1)}
+                    aria-label="다음 페이지"
                     disabled={currentPage === totalPages}
                   >
                     &gt;

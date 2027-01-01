@@ -27,10 +27,4 @@ export default defineConfig([
     },
   },
   { files: ['tests/**/*.js'], languageOptions: { globals: globals.node } },
-  {
-    files: ['src/AuthContext.jsx'],
-    rules: {
-      'react-refresh/only-export-components': ['error', { allowExportNames: ['useAuth'] }],
-    },
-  },
 ])

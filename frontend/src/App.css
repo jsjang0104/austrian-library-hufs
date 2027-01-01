@@ -1,7 +1,6 @@
-/*삭제하지 말기*/
-
 .pagination {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 6px;

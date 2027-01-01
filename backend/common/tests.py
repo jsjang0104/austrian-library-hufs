@@ -4,7 +4,6 @@ import sys
 
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
-from rest_framework.test import APIClient
 
 
 class HealthCheckTests(SimpleTestCase):
@@ -24,22 +23,26 @@ class HealthCheckTests(SimpleTestCase):
 
 class DeploymentSecurityTests(SimpleTestCase):
     def test_cors_allows_only_the_library_origin(self):
-        client = APIClient()
         for origin, allowed in (
             ("https://austrian-library-hufs.vercel.app", True),
             ("https://attacker.vercel.app", False),
             ("https://austrian-library-hufs.vercel.app.evil.example", False),
         ):
             with self.subTest(origin=origin):
-                response = client.options(
-                    "/api/token/", HTTP_ORIGIN=origin,
-                    HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+                response = self.client.options(
+                    "/api/books/", HTTP_ORIGIN=origin,
+                    HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET",
                 )
                 self.assertEqual(response.get("Access-Control-Allow-Origin"), origin if allowed else None)
+                if allowed:
+                    methods = {m.strip() for m in response["Access-Control-Allow-Methods"].split(",")}
+                    self.assertIn("GET", methods)
+                    self.assertLessEqual(methods, {"GET", "HEAD", "OPTIONS"})
+                    self.assertNotIn("Access-Control-Allow-Credentials", response)
 
     @override_settings(DEBUG=False, ALLOWED_HOSTS=["ohjigo-library.onrender.com"])
     def test_unknown_hosts_are_rejected(self):
-        response = self.client.get("/api/", HTTP_HOST="attacker.onrender.com")
+        response = self.client.get("/api/books/", HTTP_HOST="attacker.onrender.com")
         self.assertEqual(response.status_code, 400)
 
     def test_production_defaults_reject_missing_or_weak_secret(self):

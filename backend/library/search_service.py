@@ -61,7 +61,7 @@ def embed_texts(texts, kind="passage"):
                 if status_code in (429, 503) and attempt < 2:
                     time.sleep(2 ** attempt)
                     continue
-                logger.warning("HF InferenceClient 오류: %s", e)
+                logger.warning("HF InferenceClient 오류 (%s)", type(e).__name__)
                 raise
 
         arr = np.array(result, dtype="float32")
