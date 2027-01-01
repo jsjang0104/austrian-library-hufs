@@ -228,6 +228,108 @@ test('blank keyword browses all books and pagination works', async () => {
   assert.equal(document.querySelectorAll('.book-row').length, 1);
 });
 
+function catalogResponse(url) {
+  const page = Number(url.searchParams.get('page') || 1);
+  const offset = (page - 1) * 20;
+  const count = 1201;
+  const link = (number) => {
+    const target = new URL(url);
+    target.searchParams.set('page', number);
+    return target.href;
+  };
+  return Response.json({
+    count,
+    next: offset + 20 < count ? link(page + 1) : null,
+    previous: page > 1 ? link(page - 1) : null,
+    results: Array.from({ length: Math.min(20, count - offset) }, (_, i) => ({
+      ...book, book_id: offset + i + 1, call_number: `K-${offset + i + 1}`,
+    })),
+  });
+}
+
+test('the catalog menu opens the collection without a query and requests only the current page', async () => {
+  await open('/');
+  const menu = document.querySelector('header nav a[href="/catalog"]');
+  assert.equal(menu.textContent.trim(), '전체 도서');
+  transport = catalogResponse;
+  await act(async () => menu.click());
+  assert.equal(document.querySelector('main h1').textContent.trim(), '전체 도서 목록');
+  assert.equal(isNoindex(), false);
+  assert.match(document.querySelector('main').textContent, /1,201\s*권/);
+  assert.equal(calls.length, 2);
+  assertPublicRead(calls[1], '/api/books/catalog/');
+  assert.equal(calls[1].url.searchParams.has('search'), false);
+  assert.equal(document.querySelectorAll('.book-row').length, 20);
+  await act(async () => document.querySelector('.book-title').click());
+  assert.match(document.querySelector('.book-detail-cell').textContent, /변신.*프란츠 카프카.*소설/);
+  await act(async () => document.querySelector('[aria-label="다음 페이지"]').click());
+  assert.equal(calls.length, 3);
+  assertPublicRead(calls[2], '/api/books/catalog/');
+  assert.equal(calls[2].url.searchParams.get('page'), '2');
+  assert.equal(new URL(window.location.href).searchParams.get('page'), '2');
+  assert.equal(document.querySelector('.book-row td').textContent, 'K-21');
+  assert.equal(document.querySelector('.book-detail-cell'), null);
+});
+
+test('a catalog bookmark loads the final partial page and filter changes restart at page one', async () => {
+  transport = catalogResponse;
+  await open('/#/catalog?page=61&language=DE&category=Literatur');
+  assert.equal(window.location.pathname, '/catalog');
+  assert.equal(window.location.hash, '');
+  assert.equal(document.querySelectorAll('.book-row').length, 1);
+  assert.equal(document.querySelector('.book-row td').textContent, 'K-1201');
+  assert.equal(document.querySelector('[aria-label="다음 페이지"]').disabled, true);
+  const language = document.querySelector('select[aria-label="언어"]');
+  const category = document.querySelector('select[aria-label="분야"]');
+  assert.equal(language.value, 'DE');
+  assert.equal(category.value, 'Literatur');
+  for (const [filter, value] of [[language, 'KR'], [category, 'Geschichte']]) {
+    await act(async () => {
+      filter.value = value;
+      filter.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    assertPublicRead(calls.at(-1), '/api/books/catalog/');
+    for (const { searchParams } of [calls.at(-1).url, new URL(window.location.href)]) {
+      assert.equal(searchParams.get('page') || '1', '1');
+      assert.equal(searchParams.get('language'), 'KR');
+      assert.equal(searchParams.get('category'), filter === language ? 'Literatur' : 'Geschichte');
+    }
+  }
+  const reset = [...document.querySelectorAll('main button')].find(btn => btn.textContent.includes('초기화'));
+  await act(async () => reset.click());
+  for (const { searchParams } of [calls.at(-1).url, new URL(window.location.href)]) {
+    assert.equal(searchParams.has('category') || searchParams.has('language'), false);
+  }
+});
+
+test('a stale catalog page can recover and jump by number without losing the filter', async () => {
+  transport = () => new Response(null, { status: 404 });
+  await open('/catalog?language=DE&page=99');
+  const recover = document.querySelector('main [role="alert"] button');
+  assert.match(recover.textContent, /첫 페이지/);
+  transport = catalogResponse;
+  await act(async () => recover.click());
+  assert.equal(document.querySelector('.book-row td').textContent, 'K-1');
+  const jump = document.querySelector('form.catalog-jump input[name="page"]');
+  jump.valueAsNumber = 61;
+  await submit();
+  assert.deepEqual(Object.fromEntries(calls.at(-1).url.searchParams), { language: 'DE', page: '61' });
+  assert.equal(document.querySelector('.book-row td').textContent, 'K-1201');
+});
+
+test('catalog distinguishes a failed request from an empty collection and supports retry', async () => {
+  transport = () => Promise.reject(new Error('offline'));
+  await open('/catalog');
+  assert.ok(document.querySelector('main [role="alert"]'));
+  const retry = [...document.querySelectorAll('main button')].find(btn => btn.textContent.includes('다시 시도'));
+  transport = () => Response.json({ count: 0, results: [], next: null, previous: null });
+  await act(async () => retry.click());
+  assert.equal(document.querySelector('main [role="alert"]'), null);
+  assert.match(document.querySelector('main').textContent, /없습니다/);
+  assert.equal(document.querySelector('.book-row'), null);
+  assert.equal(document.querySelector('.pagination'), null);
+});
+
 for (const path of ['/login', '/register', '/mypage', '/not-found']) {
   test(`${path} shows a recovery link without requests`, async () => {
     await open(path);

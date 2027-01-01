@@ -39,7 +39,7 @@
   "trailingSlash": false,
   "rewrites": [
     {
-      "source": "/:page(info|about|board|search)",
+      "source": "/:page(info|about|board|search|catalog)",
       "destination": "/index.html"
     },
     {

@@ -15,6 +15,6 @@ export function clearLegacyStorage() {
 // Allow only public pages when upgrading bookmarks from HashRouter.
 export function migrateLegacyHashRoute() {
   const { hash } = window.location;
-  if (!/^#\/(?:search|info|about|board|notice\/[1-9]\d*)\/?(?:\?|$)/.test(hash)) return;
+  if (!/^#\/(?:search|catalog|info|about|board|notice\/[1-9]\d*)\/?(?:\?|$)/.test(hash)) return;
   window.history.replaceState(window.history.state, '', hash.slice(1));
 }

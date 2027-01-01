@@ -187,7 +187,7 @@ a.site-title {
 
 .main-nav {
   display: flex;
-  gap: clamp(32px, 20vw - 160px, 100px);
+  gap: clamp(20px, 16vw - 154px, 74px);
   /* 메뉴 항목 사이 간격 */
   justify-content: flex-end;
   /* 오른쪽 정렬 */
@@ -598,7 +598,7 @@ a.site-title {
 /* ========================================= */
 @media (max-width: 1100px) {
   .main-nav {
-    gap: clamp(16px, 3vw, 40px);
+    gap: clamp(12px, 12vw - 90px, 40px);
   }
 
   .main-nav a {
@@ -616,6 +616,12 @@ a.site-title {
   .main-content {
     padding: 10px 40px 50px;
   }
+}
+
+@media (min-width: 769px) and (max-width: 880px) {
+  .header-main { padding-inline: 16px; }
+  .austrian-library { font-size: 14px; }
+  .main-nav a { font-size: 16px; }
 }
 
 /* ========================================= */
@@ -727,6 +733,18 @@ a.site-title {
   .footer-content .element-developer,
   .footer-content address {
     min-width: unset;
+  }
+}
+
+@media (max-width: 425px) {
+  .main-nav {
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .main-nav a {
+    font-size: clamp(12px, 3.65vw, 14px);
+    padding-block: 4px;
   }
 }
 

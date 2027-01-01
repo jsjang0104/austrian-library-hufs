@@ -9,6 +9,7 @@ import Info from './Info';
 import About from './About';
 import simbol from './assets/simbol.png';
 import Search from './Search';
+import Catalog from './Catalog';
 import mainBanner from './assets/main_banner.jpg';
 import './App.css';
 import React, { useState } from 'react';
@@ -136,6 +137,7 @@ function Layout() {
           </Link>
           <nav className="main-nav" aria-label="Main Navigation">
             <Link to="/search">자료 검색</Link>
+            <Link to="/catalog">전체 도서</Link>
             <Link to="/board">공지 사항</Link>
             <Link to="/info">도서관 안내</Link>
             <Link to="/about">AI 도서관</Link>
@@ -181,6 +183,7 @@ function App() {
         <Route path="/" element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="search" element={<Search />} />
+          <Route path="catalog" element={<Catalog />} />
           <Route path="board" element={<BoardPage />} />
           <Route path="notice/:noticeId" element={<NoticeDetailPage />} />
           <Route path="info" element={<Info />} />

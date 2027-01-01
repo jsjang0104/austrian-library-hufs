@@ -1,7 +1,7 @@
 import React from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 
-const PUBLIC_PAGES = ['/', '/info', '/about', '/board', '/notice/:noticeId'];
+const PUBLIC_PAGES = ['/', '/catalog', '/info', '/about', '/board', '/notice/:noticeId'];
 
 export default function SearchVisibility() {
   const { pathname } = useLocation();

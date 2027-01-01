@@ -46,3 +46,119 @@
   color: #888;
   user-select: none;
 }
+
+/* 전체 도서 목록 */
+.main-content.catalog-page {
+  padding-top: 140px;
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+
+.catalog-toolbar,
+.catalog-summary,
+.catalog-filters,
+.catalog-jump {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.catalog-toolbar,
+.catalog-summary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.catalog-toolbar h1 {
+  scroll-margin-top: 24px;
+}
+
+.catalog-filters .filter-group {
+  width: auto;
+}
+
+.catalog-filters select.search-input-lg {
+  flex: none;
+  width: 165px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  background-color: white;
+  font-size: 15px;
+  color: inherit;
+}
+
+.catalog-filters .page-btn {
+  height: 44px;
+  padding-inline: 16px;
+}
+
+.catalog-summary p {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.catalog-summary strong {
+  font-size: 19px;
+  color: #4a3728;
+}
+
+.catalog-summary span {
+  color: #555;
+  font-size: 15px;
+}
+
+.catalog-jump { gap: 8px; }
+.catalog-jump input {
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  width: 72px;
+  height: 36px;
+  padding-inline: 8px;
+  text-align: center;
+  font-size: 15px;
+}
+
+.catalog-error .page-btn { margin-top: 12px; }
+
+@media (max-width: 768px) {
+  .main-content.catalog-page {
+    padding-top: 28px;
+    gap: 18px;
+  }
+
+  .catalog-toolbar h1 { font-size: 26px; }
+  .catalog-filters { width: 100%; gap: 6px; }
+  .catalog-filters .filter-group {
+    flex: 1;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .catalog-filters select.search-input-lg {
+    flex: 1;
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+
+  .catalog-filters .page-btn { padding-inline: 8px; }
+  .catalog-summary { gap: 8px; }
+  .catalog-summary p { gap: 8px; }
+  .catalog-summary strong { font-size: 17px; }
+  .catalog-summary span { font-size: 14px; }
+  .catalog-page .pagination { gap: 4px; flex-wrap: wrap; }
+  .catalog-page .page-btn { padding-inline: 7px; }
+  .catalog-page .page-ellipsis { min-width: 16px; }
+}
+
+@media (max-width: 480px) {
+  .catalog-summary { align-items: flex-end; }
+  .catalog-summary p { flex-direction: column; gap: 0; }
+  .catalog-jump { gap: 4px; }
+  .catalog-jump input { width: 54px; padding-inline: 3px; }
+  .catalog-page .pagination .page-btn:not([aria-current]):not([aria-label]),
+  .catalog-page .page-ellipsis { display: none; }
+}
