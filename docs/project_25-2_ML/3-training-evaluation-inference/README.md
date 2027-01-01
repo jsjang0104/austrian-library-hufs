@@ -17,7 +17,7 @@
 - 코드 생성 및 결과 해석에 있어 Gemini의 도움을 받았습니다.
 
 ### 파일 구조 설명
-3-training-evaluation-inference/
+submissions/book_classifier/assignment5/<br>
 ├── datas/  
 |   ├── eval_data.csv                   # evaluation dataset (assignment4 수집 데이터 분할)  
 |   ├── inference_data.csv              # inference dataset (실제 도서관 도서, 편의를 위해 골드라벨 포함 (코드 내부에서는 'title' column만 사용))  

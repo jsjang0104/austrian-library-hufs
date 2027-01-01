@@ -45,10 +45,10 @@ class Command(BaseCommand):
                 failed += len(batch)
                 logger.warning("배치 임베딩 실패 (%d권 건너뜀): %s", len(batch), exc)
 
-        if indexed == total and not failed:
+        if indexed > 0:
             search_service.save_index()
             self.stdout.write(self.style.SUCCESS(
                 f"총 {indexed}권을 임베딩하여 인덱스를 구축했습니다 → {search_service.INDEX_PATH}"
             ))
         if failed > 0:
-            self.stdout.write(self.style.WARNING(f"{failed}권의 임베딩이 실패하여 기존 인덱스를 유지합니다."))
+            self.stdout.write(self.style.WARNING(f"{failed}권은 임베딩 실패로 인덱스에서 제외되었습니다."))

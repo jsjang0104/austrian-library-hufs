@@ -2,9 +2,8 @@ services:
   - type: web
     name: ohjigo-library-backend
     runtime: python
-    buildCommand: pip install -r requirements.txt && cd backend && python manage.py migrate --noinput && python manage.py build_search_index
+    buildCommand: pip install -r requirements.txt && cd backend && python manage.py collectstatic --no-input && python manage.py migrate && python manage.py createcachetable && python manage.py build_search_index
     startCommand: gunicorn --chdir backend config.wsgi:application --bind 0.0.0.0:$PORT
-    healthCheckPath: /health/
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings
@@ -12,7 +11,7 @@ services:
         value: false
       - key: SECRET_KEY
         generateValue: true
-      - key: DATABASE_URL
-        sync: false
       - key: HF_API_TOKEN
+        sync: false
+      - key: DATABASE_URL
         sync: false

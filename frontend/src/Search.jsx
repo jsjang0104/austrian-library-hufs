@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import './App.css';
 import ServerLoadingMessage from './ServerLoadingMessage';
 import ServerErrorMessage from './ServerErrorMessage';
 
@@ -24,12 +25,13 @@ function Search() {
   // The route key changes even when retrying the same search.
   const { key } = useLocation();
   const query = params.get('search') || '';
-  const aiSearch = params.get('ai') === '1';
+  const initialAI = params.get('ai') === '1';
   const selectedLang = params.get('language') || '';
   const selectedCategory = params.get('category') || '';
   const searched = params.has('search') || Boolean(selectedLang || selectedCategory);
 
   const [keyword, setKeyword] = useState(query);
+  const [aiSearch, setAiSearch] = useState(initialAI);
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -38,6 +40,7 @@ function Search() {
 
   useEffect(() => {
     setKeyword(query);
+    setAiSearch(initialAI);
     setError(false);
     setLoading(searched);
     setBooks([]);
@@ -45,7 +48,7 @@ function Search() {
     setExpandedBookId(null);
     if (!searched) return;
 
-    const smart = query && aiSearch;
+    const smart = query && initialAI;
     const url = new URL(smart ? '/api/books/smart_search/' : '/api/books/', API_URL);
     if (query) url.searchParams.set(smart ? 'q' : 'search', query);
     if (selectedLang) url.searchParams.set('language', selectedLang);
@@ -75,15 +78,25 @@ function Search() {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [key, query, aiSearch, selectedLang, selectedCategory, searched]);
+  }, [key, query, initialAI, selectedLang, selectedCategory, searched]);
 
   function search(ai, language = selectedLang, category = selectedCategory) {
-    const next = { search: keyword.trim() };
-    if (ai && next.search) next.ai = '1';
+    const next = { search: keyword };
+    if (ai) next.ai = '1';
     if (language) next.language = language;
     if (category) next.category = category;
     setParams(next);
   }
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    search(false);
+  };
+
+  const handleAISearch = () => {
+    setAiSearch(true);
+    if (keyword.trim()) search(true);
+  };
 
   const goToPage = (page) => {
     setExpandedBookId(null);
@@ -119,18 +132,15 @@ function Search() {
   };
 
   return (
-    <main className="main-content">
-      <meta name="robots" content="noindex, follow" />
+    <main className="main-content info-page">
+      <br /><br />
       <h1>자료 검색</h1>
 
-      <div className="search-wrapper">
-        <form role="search" className="library-search-form" onSubmit={(event) => {
-          event.preventDefault();
-          search(false);
-        }}>
+      <div className="info-section search-wrapper">
+        <form onSubmit={handleSearch} className="library-search-form" role="search">
           <div className="search-row">
             <input
-              type="search"
+              type="text"
               aria-label="자료 검색"
               placeholder="도서명, 저자, 청구기호 등을 입력하세요"
               value={keyword}
@@ -141,8 +151,8 @@ function Search() {
             <button
               type="button"
               className={`ai-search-btn${aiSearch ? ' active' : ''}`}
-              onClick={() => search(true)}
-              disabled={!keyword.trim()}
+              onClick={handleAISearch}
+              aria-pressed={aiSearch}
               title="AI 검색 모드: 의미 기반 하이브리드 검색을 사용합니다 (몇 초 정도 걸릴 수 있어요)"
             >
               ✦ AI 검색
@@ -180,7 +190,7 @@ function Search() {
         </form>
       </div>
 
-      <div>
+      <div className="info-section">
         <h2>검색 결과</h2>
         {loading ? (
           <ServerLoadingMessage />
@@ -196,7 +206,7 @@ function Search() {
                 <thead>
                   <tr>
                     <th width="15%">청구기호</th>
-                    <th width="40%">제목</th>
+                    <th width="30%">제목</th>
                     <th width="15%">저자</th>
                     <th width="10%">언어</th>
                     <th width="10%">분야</th>
@@ -206,13 +216,14 @@ function Search() {
                 <tbody>
                   {books.length > 0 ? (
                     books.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((book) => {
-                      const bookId = book.book_id;
+                      const bookId = book.id || book.book_id;
                       const isExpanded = expandedBookId === bookId;
                       return (
                         <React.Fragment key={bookId}>
                           <tr
                             className="book-row"
                             onClick={() => toggleRow(bookId)}
+                            aria-expanded={isExpanded}
                           >
                             <td>{book.call_number}</td>
                             <td className="text-left">

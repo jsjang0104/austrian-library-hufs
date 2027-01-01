@@ -14,7 +14,7 @@ from library.test_utils import IsolatedSearchIndexMixin
 class RetiredRouteTests(SimpleTestCase):
     def test_removed_routes_return_404_without_database_access(self):
         for path in (
-            '/admin/', '/manager/managers/', '/api/members/', '/api/members/1/',
+            '/manager/managers/', '/api/members/', '/api/members/1/',
             '/api/members/token/', '/api/token/', '/api/token/refresh/', '/api/token/logout/',
             '/api/loans/', '/api/loans/checkout/', '/api/loans/1/checkin/',
         ):
@@ -26,7 +26,7 @@ class RetiredRouteTests(SimpleTestCase):
 class CatalogSecurityTests(IsolatedSearchIndexMixin, TestCase):
     public_fields = {
         'book_id', 'call_number', 'title', 'author', 'language', 'category', 'location',
-        'search_text', 'translated_title', 'translated_author',
+        'search_text', 'translated_title', 'translated_author', 'registration_date', 'modification_date',
     }
 
     def setUp(self):
@@ -37,12 +37,15 @@ class CatalogSecurityTests(IsolatedSearchIndexMixin, TestCase):
         cache.clear()
         self.addCleanup(cache.clear)
 
-    def test_fresh_database_contains_only_catalog_notices_and_migration_history(self):
-        self.assertEqual(set(connection.introspection.table_names()), {'BOOK', 'NOTICE', 'django_migrations'})
+    def test_fresh_database_has_no_circulation_or_token_tables(self):
+        tables = set(connection.introspection.table_names())
+        self.assertTrue({'BOOK', 'NOTICE', 'NOTICE_IMAGE', 'MANAGER'} <= tables)
+        self.assertNotIn('LOAN', tables)
+        self.assertFalse(any('token_blacklist' in t or 'overdue' in t for t in tables))
         with connection.cursor() as cursor:
             columns = connection.introspection.get_table_description(cursor, 'BOOK')
         self.assertEqual({column.name for column in columns},
-                         self.public_fields | {'registration_date', 'modification_date'})
+                         self.public_fields)
 
     def test_every_catalog_response_contains_only_public_book_fields(self):
         for url in ('/api/books/', self.detail_url, '/api/books/smart_search/?q=security'):
@@ -55,8 +58,14 @@ class CatalogSecurityTests(IsolatedSearchIndexMixin, TestCase):
                 self.assertEqual(set(book), self.public_fields)
                 self.assertEqual(book['book_id'], self.book.pk)
 
-    def test_api_has_no_browsable_html_renderer(self):
-        self.assertEqual(self.client.get('/api/books/', HTTP_ACCEPT='text/html').status_code, 406)
+    def test_api_root_and_format_suffixes_expose_only_public_resources(self):
+        self.assertEqual(set(self.client.get('/api/').json()), {'books', 'notices'})
+        self.assertEqual(set(self.client.get('/api/books.json').json()[0]), self.public_fields)
+        self.assertEqual(self.client.get('/api/notices.json').json(), [])
+        self.assertEqual(self.client.get('/api/books/smart_search.json?q=security').status_code, 200)
+        response = self.client.get('/api/books/', HTTP_ACCEPT='text/html')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'name="password"')
 
     def test_api_rejects_all_writes(self):
         for url in ('/api/books/', self.detail_url, '/api/books/smart_search/'):
@@ -67,13 +76,12 @@ class CatalogSecurityTests(IsolatedSearchIndexMixin, TestCase):
         self.assertEqual(Book.objects.count(), 1)
         self.hf.assert_not_called()
 
-    def test_excessive_input_is_rejected_before_inference(self):
-        for path, key in (('/api/books/', 'search'), ('/api/books/smart_search/', 'q')):
-            for query in ('x' * 501, ' '.join(['x'] * 25)):
-                with self.subTest(path=path, length=len(query)):
-                    response = self.client.get(path, {key: query})
-                    self.assertEqual(response.status_code, 400)
+    def test_original_keyword_and_smart_query_limits(self):
+        self.assertEqual(self.client.get('/api/books/', {'search': 'x' * 501}).status_code, 200)
+        self.assertEqual(self.client.get('/api/books/smart_search/', {'q': 'x' * 501}).status_code, 400)
         self.hf.assert_not_called()
+        for path, key in (('/api/books/', 'search'), ('/api/books/smart_search/', 'q')):
+            self.assertEqual(self.client.get(path, {key: ' '.join(['x'] * 25)}).status_code, 200)
 
     def test_smart_search_requires_a_nonblank_query(self):
         for params in ({}, {'q': '  '}):
@@ -104,18 +112,18 @@ class CatalogSecurityTests(IsolatedSearchIndexMixin, TestCase):
 
 
 class PublicNoticeTests(TestCase):
-    summary_fields = {'notice_id', 'title', 'post_date', 'view_count'}
+    public_fields = {'notice_id', 'title', 'content', 'post_date', 'view_count'}
 
     @classmethod
     def setUpTestData(cls):
         cls.original = (
-            '개설 안내\r\n- 홈페이지 개발: 비공개1\r\n'
-            '- 도서관 공간 개편 및 도서 데이터베이스 구축: 비공개2\r\n\r\n이용 안내'
+            '개설 안내\r\n- 홈페이지 개발: 원문1\r\n'
+            '- 도서관 공간 개편 및 도서 데이터베이스 구축: 원문2\r\n\r\n이용 안내'
         )
         Notice.objects.create(notice_id=1, title='개설', content=cls.original)
         Notice.objects.create(notice_id=2, title='운영', content='- 운영시간: 09시')
 
-    def test_list_only_includes_public_summary(self):
+    def test_list_returns_original_public_content_and_no_staff_identifier(self):
         origin = 'https://austrian-library-hufs.vercel.app'
         response = self.client.get('/api/notices/', HTTP_ORIGIN=origin)
         self.assertEqual(response['Access-Control-Allow-Origin'], origin)
@@ -123,17 +131,18 @@ class PublicNoticeTests(TestCase):
         self.assertFalse(response.cookies)
         self.assertEqual([item['notice_id'] for item in response.json()], [2, 1])
         for item in response.json():
-            self.assertEqual(set(item), self.summary_fields)
+            self.assertEqual(set(item), self.public_fields)
+            self.assertEqual(item['content'], Notice.objects.get(pk=item['notice_id']).content)
             self.assertEqual(item['view_count'], 0)
 
-    def test_detail_hides_student_credits_and_keeps_original(self):
+    def test_detail_keeps_published_text_and_counts_only_get(self):
         self.client.head('/api/notices/1/')
         response = self.client.get('/api/notices/1/')
         self.assertFalse(response.cookies)
         data = response.json()
-        self.assertEqual(set(data), self.summary_fields | {'content'})
+        self.assertEqual(set(data), self.public_fields)
         self.assertEqual(data['view_count'], 1)
-        self.assertNotIn('비공개', data['content'])
+        self.assertEqual(data['content'], self.original)
         self.assertIn('이용 안내', data['content'])
         self.assertEqual(Notice.objects.get(pk=1).content, self.original)
         self.assertEqual(self.client.get('/api/notices/2/').json()['content'], '- 운영시간: 09시')

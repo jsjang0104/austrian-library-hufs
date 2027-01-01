@@ -152,7 +152,7 @@ test('home links to the public notice detail and board, with no account links', 
   assert.equal(document.querySelector('.notice-content em'), null);
   await act(async () => document.querySelector('main a[href="/board"]').click());
   assertPublicRead(calls[2], '/api/notices/');
-  assert.equal(document.querySelector('main a[href="/notice/7"]').textContent, notice.title);
+  assert.equal(document.querySelector('main a[href="/notice/7"]').textContent.trim(), notice.title);
   assert.match(document.querySelector('main').textContent, /조회수: 42/);
   assert.equal(calls.length, 3);
 });
@@ -163,7 +163,7 @@ test('public library and AI guides display their illustrations without API calls
   assert.ok(document.querySelector('main img[alt*="위치"]'));
   await act(async () => document.querySelector('header a[href="/about"]').click());
   assert.match(document.querySelector('main').textContent, /장르 분류 AI.*의미 기반 검색 AI/s);
-  assert.ok(document.querySelector('main img[alt*="혼동 행렬"]'));
+  assert.ok(document.querySelector('main img[alt="Normalized Confusion Matrix"]'));
   assert.equal(calls.length, 0);
   assert.equal(isNoindex(), false);
 });

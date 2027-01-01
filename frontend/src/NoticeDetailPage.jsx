@@ -1,38 +1,94 @@
+//======================================================================
+//======================================================================
+// 공지사항 상세
+//======================================================================
+//======================================================================
 import React from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { NoticeMeta } from './BoardPage';
-import ServerErrorMessage from './ServerErrorMessage';
-import ServerLoadingMessage from './ServerLoadingMessage';
 import useNotices from './useNotices';
+import { useParams, Link } from 'react-router-dom';
+import ServerLoadingMessage from './ServerLoadingMessage';
+import ServerErrorMessage from './ServerErrorMessage';
 
-export default function NoticeDetailPage() {
+function NoticeDetailPage() {
   const { noticeId } = useParams();
   const { data: notice, loading, error } = useNotices(noticeId);
 
-  return (
-    <main className="main-content about-page notice-page">
-      {!loading && !notice && <meta name="robots" content="noindex, follow" />}
-      <h1>{notice?.title || '공지'}</h1>
-      <div className="about-section">
-        {loading ? <ServerLoadingMessage /> : error ? (
+  if (loading) {
+    return (
+      <main className="main-content about-page">
+        <br /><br /><h1>공지</h1>
+        <div className="about-section">
+          <ServerLoadingMessage />
+        </div>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="main-content about-page">
+        <meta name="robots" content="noindex, follow" />
+        <br /><br /><h1>공지</h1>
+        <div className="about-section">
           <ServerErrorMessage
-            message="공지를 불러오는 데 실패했습니다."
+            message="공지를 불러오는데 실패했습니다."
             germanMessage="Die Mitteilung konnte nicht geladen werden."
           />
-        ) : notice ? (
-          <>
-            <NoticeMeta notice={notice} />
-            <div className="notice-content">{notice.content}</div>
-          </>
-        ) : (
+        </div>
+      </main>
+    );
+  }
+
+  if (!notice) {
+    return (
+      <main className="main-content about-page">
+        <meta name="robots" content="noindex, follow" />
+        <br /><br /><h1>공지</h1>
+        <div className="about-section">
           <p>해당 공지사항을 찾을 수 없습니다.</p>
-        )}
-        {!loading && (
-          <div className="notice-back">
-            <Link to="/board">{notice ? '목록으로' : '목록으로 돌아가기'}</Link>
-          </div>
-        )}
+          <Link to="/board">목록으로 돌아가기</Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="main-content about-page">
+      <br /><br />
+
+      <h1>{notice.title}</h1>
+
+      <div className="about-section">
+
+        <div className="notice-meta notice-detail-meta">
+          <span>
+            작성자: 도서관
+          </span>
+          <span>
+            작성일: {new Date(notice.post_date).toLocaleDateString()}
+          </span>
+          <span>
+            조회수: {notice.view_count}
+          </span>
+        </div>
+
+        <div
+          className="notice-content"
+        >
+          {notice.content}
+        </div>
+
+        <div className="notice-back">
+          <Link
+            to="/board"
+          >
+            목록으로
+          </Link>
+        </div>
+
       </div>
     </main>
   );
 }
+
+export default NoticeDetailPage;

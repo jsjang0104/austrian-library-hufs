@@ -43,7 +43,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/notice/:noticeId([0-9]+)",
+      "source": "/notice/:noticeId",
       "destination": "/index.html"
     }
   ]

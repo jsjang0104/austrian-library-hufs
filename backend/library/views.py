@@ -10,10 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Book, Notice
-from .serializers import (
-    BookSerializer, NoticeDetailSerializer, NoticeSerializer, SearchSerializer,
-    SmartSearchSerializer,
-)
+from .serializers import BookSerializer, NoticeSerializer, SmartSearchSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +21,7 @@ class NoticeViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Notice.objects.all()
     permission_classes = [AllowAny]
 
-    def get_queryset(self):
-        if self.action == "list":
-            return self.queryset.defer("content")
-        return super().get_queryset()
-
-    def get_serializer_class(self):
-        return NoticeDetailSerializer if self.action == "retrieve" else NoticeSerializer
+    serializer_class = NoticeSerializer
 
     def retrieve(self, request, *args, **kwargs):
         notice = self.get_object()
@@ -127,11 +118,8 @@ class BookViewSet(viewsets.ReadOnlyModelViewSet):
         검색어에 독일어 움라우트 변환 기능을 추가한 커스텀 쿼리셋
         """
         queryset = super().get_queryset()
-        search_input = SearchSerializer(data=self.request.query_params)
-        search_input.is_valid(raise_exception=True)
-        queryset = self._filter_by_keyword(
-            queryset, search_input.validated_data["search"]
-        )
+        search_keyword = self.request.query_params.get("search", "")
+        queryset = self._filter_by_keyword(queryset, search_keyword)
         return self._apply_filters(queryset)
 
     @action(
@@ -141,7 +129,7 @@ class BookViewSet(viewsets.ReadOnlyModelViewSet):
         throttle_classes=[ScopedRateThrottle],
         throttle_scope="smart_search",
     )
-    def smart_search(self, request):
+    def smart_search(self, request, format=None):
         """
         하이브리드 검색: 키워드 매칭 결과를 우선으로 하고,
         벡터 유사도 검색 결과를 중복 제거 후 이어붙여 반환한다.

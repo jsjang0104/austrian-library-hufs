@@ -77,12 +77,34 @@ class Book(models.Model):
 class Notice(models.Model):
     """Public notice columns only. The existing staff relationship stays private."""
 
-    notice_id = models.AutoField(primary_key=True)
-    title = models.CharField(max_length=255)
-    content = models.TextField()
-    post_date = models.DateTimeField(auto_now_add=True)
-    view_count = models.IntegerField(default=0)
+    notice_id = models.AutoField("공지사항 고유 ID", primary_key=True)
+    title = models.CharField("게시글 제목", max_length=255)
+    content = models.TextField("게시글 본문 내용")
+    post_date = models.DateTimeField("게시글 최초 작성일", auto_now_add=True)
+    view_count = models.IntegerField("조회수", default=0)
 
     class Meta:
         db_table = "NOTICE"
-        ordering = ["-post_date", "-notice_id"]
+        verbose_name = "공지사항"
+        verbose_name_plural = "공지사항 목록"
+        ordering = ["-post_date"]
+
+    def __str__(self):
+        return self.title
+
+
+class NoticeImage(models.Model):
+    notice = models.ForeignKey(
+        Notice, on_delete=models.CASCADE, related_name="images", verbose_name="공지사항"
+    )
+    image = models.ImageField("이미지", upload_to="notice_images/")
+    order = models.PositiveSmallIntegerField("순서", default=0)
+
+    class Meta:
+        db_table = "NOTICE_IMAGE"
+        verbose_name = "공지 이미지"
+        verbose_name_plural = "공지 이미지 목록"
+        ordering = ["order"]
+
+    def __str__(self):
+        return f"{self.notice.title} - 이미지 {self.order}"

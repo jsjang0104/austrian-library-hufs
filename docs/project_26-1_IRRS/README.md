@@ -23,7 +23,8 @@
   4. 완료 후 `build_faiss_local.py`로 FAISS 인덱스 구축
 
 #### 신규 도서
-- **방식**: 로컬 Django shell에서 `Book.search_text`를 입력하고 저장
+- **방식**: Django admin에서 `search_text` 필드에 직접 입력
+- **자동 생성**: 없음 (admin에서 수동 입력만)
 - **임베딩**: `signals.py`의 `post_save` 신호로 자동 임베딩 및 인덱싱 (HF API 호출)
 
 ### 2. 임베딩 및 FAISS 인덱싱

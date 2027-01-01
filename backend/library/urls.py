@@ -1,8 +1,13 @@
-from rest_framework.routers import SimpleRouter
-
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
 from .views import BookViewSet, NoticeViewSet
 
-router = SimpleRouter()
-router.register("books", BookViewSet)
-router.register("notices", NoticeViewSet)
-urlpatterns = router.urls
+
+# 라우터 설정
+router = DefaultRouter()
+router.register(r'books', BookViewSet)
+router.register(r'notices', NoticeViewSet)
+
+urlpatterns = [
+    path('', include(router.urls)),
+]
