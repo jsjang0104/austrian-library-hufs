@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.db.models.functions import Replace
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -29,6 +30,10 @@ class NoticeViewSet(viewsets.ReadOnlyModelViewSet):
             Notice.objects.filter(pk=notice.pk).update(view_count=models.F("view_count") + 1)
             notice.refresh_from_db(fields=["view_count"])
         return Response(self.get_serializer(notice).data)
+
+
+class CatalogPagination(PageNumberPagination):
+    page_size = 20
 
 
 class BookViewSet(viewsets.ReadOnlyModelViewSet):
@@ -121,6 +126,16 @@ class BookViewSet(viewsets.ReadOnlyModelViewSet):
         search_keyword = self.request.query_params.get("search", "")
         queryset = self._filter_by_keyword(queryset, search_keyword)
         return self._apply_filters(queryset)
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="catalog",
+        pagination_class=CatalogPagination,
+    )
+    def catalog(self, request, format=None):
+        """전체 소장 도서를 제목과 청구기호 순으로 한 페이지씩 조회한다."""
+        return self.list(request)
 
     @action(
         detail=False,
