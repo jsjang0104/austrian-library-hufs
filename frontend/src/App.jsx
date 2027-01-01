@@ -152,7 +152,6 @@ function Layout() {
           <address className="element">
             <strong>Adresse | 주소</strong><br />
             02450 서울특별시 동대문구 이문로 107 한국외국어대학교 서울캠퍼스 본관 301호<br />
-            서양어대학 독일어과 오스트리아도서관<br />
             Österreichische Bibliothek, Institut für Germanistik<br />
             Hankuk University of Foreign Studies, Hauptgebäude Raum 301, Imun-ro 107, Dongdaemun-gu, 02450 Seoul<br /><br />
             <strong>Tel.</strong> 02-2173-2283<br />
