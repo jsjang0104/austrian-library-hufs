@@ -125,7 +125,7 @@ a.site-title {
 
 .main-nav {
   display: flex;
-  gap: clamp(32px, 7vw, 100px);
+  gap: clamp(32px, 20vw - 160px, 100px);
   justify-content: flex-end;
   white-space: nowrap;
 }
@@ -312,6 +312,9 @@ a.site-title {
 }
 
 .board-notices li > a {
+  display: inline-block;
+  margin-bottom: 4px;
+  color: #333;
   font-size: 1.1rem;
   font-weight: 500;
   text-decoration: none;
@@ -336,6 +339,19 @@ a.site-title {
 .notice-back {
   margin-top: 40px;
   text-align: center;
+}
+
+.notice-back a {
+  display: inline-block;
+  padding: 10px 20px;
+  border-radius: 5px;
+  background-color: #f0f0f0;
+  color: #333;
+  text-decoration: none;
+}
+
+.notice-back a:hover, .notice-back a:focus-visible {
+  text-decoration: underline;
 }
 
 .footer {
@@ -630,6 +646,11 @@ a.site-title {
 
   .info-list a {
     white-space: normal;
+    text-wrap: pretty;
+  }
+
+  .info-list a, .notice-page h1, .board-notices a, .about-page h2 {
+    word-break: keep-all;
     overflow-wrap: anywhere;
   }
 
