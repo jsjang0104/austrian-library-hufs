@@ -12,9 +12,9 @@ export function clearLegacyStorage() {
   }
 }
 
-// Keep old search bookmarks. Never turn arbitrary fragments into redirects.
+// Allow only public pages when upgrading bookmarks from HashRouter.
 export function migrateLegacyHashRoute() {
   const { hash } = window.location;
-  if (!/^#\/search\/?(?:\?|$)/.test(hash)) return;
+  if (!/^#\/(?:search|info|about|board|notice\/[1-9]\d*)\/?(?:\?|$)/.test(hash)) return;
   window.history.replaceState(window.history.state, '', hash.slice(1));
 }

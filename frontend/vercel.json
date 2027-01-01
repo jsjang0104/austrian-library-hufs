@@ -39,7 +39,11 @@
   "trailingSlash": false,
   "rewrites": [
     {
-      "source": "/search",
+      "source": "/:page(info|about|board|search)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/notice/:noticeId([0-9]+)",
       "destination": "/index.html"
     }
   ]

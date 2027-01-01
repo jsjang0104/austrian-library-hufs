@@ -3,7 +3,38 @@ import { Routes, Route, Link, useNavigate } from 'react-router-dom';
 import simbol from './assets/simbol.png';
 import mainBanner from './assets/main_banner.jpg';
 import Search from './Search';
+import About from './About';
+import Info from './Info';
+import BoardPage from './BoardPage';
+import NoticeDetailPage from './NoticeDetailPage';
+import useNotices from './useNotices';
+import ServerErrorMessage from './ServerErrorMessage';
+import ServerLoadingMessage from './ServerLoadingMessage';
 import './App.css';
+
+function HomeNotices() {
+  const { data: notices, loading, error } = useNotices();
+  return (
+    <section className="main-content content-sections">
+      <article className="notice-section" aria-labelledby="notice-heading">
+        <h2 id="notice-heading"><Link to="/board">공지 사항</Link></h2>
+        <ul id="notice-list" className="info-list">
+          {loading ? <li><ServerLoadingMessage /></li> : error ? (
+            <li><ServerErrorMessage
+              message="공지를 불러오는 데 실패했습니다."
+              germanMessage="Die Mitteilungen konnten nicht geladen werden."
+            /></li>
+          ) : notices?.length ? notices.map(notice => (
+            <li key={notice.notice_id}>
+              <Link to={'/notice/' + notice.notice_id} title={notice.title}>- {notice.title}</Link>
+              <time dateTime={notice.post_date}>{new Date(notice.post_date).toLocaleDateString()}</time>
+            </li>
+          )) : <li>- 등록된 공지가 없습니다.</li>}
+        </ul>
+      </article>
+    </section>
+  );
+}
 
 function HomePage() {
   const [keyword, setKeyword] = useState('');
@@ -11,35 +42,42 @@ function HomePage() {
 
   function search(ai) {
     const query = keyword.trim();
+    if (ai && !query) {
+      document.getElementById('search-input').focus();
+      return;
+    }
     const params = new URLSearchParams({ search: query });
-    if (ai && query) params.set('ai', '1');
+    if (ai) params.set('ai', '1');
     navigate(`/search?${params}`);
   }
 
   return (
-    <main className="hero-section">
-      <img src={mainBanner} alt="" className="main-banner-image" />
-      <section className="search-section" aria-label="자료 검색">
-        <form className="search-container" role="search" onSubmit={(event) => {
-          event.preventDefault();
-          search(false);
-        }}>
-          <label htmlFor="search-input" className="visually-hidden">자료 검색</label>
-          <input
-            type="search"
-            id="search-input"
-            className="rectangle-3"
-            placeholder="자료 검색"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-          />
-          <button className="rectangle-4" type="submit">검색</button>
-          <button className="rectangle-ai" type="button" onClick={() => search(true)}
-            disabled={!keyword.trim()} aria-label="AI 검색">
-            ✦ AI 검색
-          </button>
-        </form>
-      </section>
+    <main className="home-page">
+      <div className="hero-section">
+        <img src={mainBanner} alt="" className="main-banner-image" />
+        <section className="search-section" aria-label="자료 검색">
+          <form className="search-container" role="search" onSubmit={(event) => {
+            event.preventDefault();
+            search(false);
+          }}>
+            <label htmlFor="search-input" className="visually-hidden">자료 검색</label>
+            <input
+              type="search"
+              id="search-input"
+              className="rectangle-3"
+              placeholder="자료 검색"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+            <button className="rectangle-4" type="submit">검색</button>
+            <button className="rectangle-ai" type="button" onClick={() => search(true)}
+              aria-label="AI 검색">
+              ✦ AI 검색
+            </button>
+          </form>
+        </section>
+      </div>
+      <HomeNotices />
     </main>
   );
 }
@@ -47,7 +85,7 @@ function HomePage() {
 export default function App() {
   return (
     <div className="desktop">
-      <header>
+      <header className="header">
         <div className="header-top">
           <nav className="utility-nav" aria-label="관련 사이트">
             <a href="https://deutsch.hufs.ac.kr/sites/deutsch/index.do">독일어과 home</a>
@@ -63,12 +101,19 @@ export default function App() {
           </Link>
           <nav className="main-nav" aria-label="메뉴">
             <Link to="/search">자료 검색</Link>
+            <Link to="/board">공지 사항</Link>
+            <Link to="/info">도서관 안내</Link>
+            <Link to="/about">AI 도서관</Link>
           </nav>
         </div>
       </header>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/board" element={<BoardPage />} />
+        <Route path="/notice/:noticeId" element={<NoticeDetailPage />} />
+        <Route path="/info" element={<Info />} />
+        <Route path="/about" element={<About />} />
         <Route path="*" element={
           <main className="main-content">
             <meta name="robots" content="noindex, follow" />

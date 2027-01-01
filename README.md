@@ -2,7 +2,9 @@
 
 [Search the HUFS Austrian Library catalog](https://austrian-library-hufs.vercel.app/)
 
-The React site and Django API provide public, read-only book search. Search by title, author, call number or shelf location, then filter by language and subject. Smart search also checks translated fields and ranks related books with FAISS. Select a title to see its translation and description.
+The React site and Django API provide public book search and [library notices](https://austrian-library-hufs.vercel.app/board). The [visitor guide](https://austrian-library-hufs.vercel.app/info) covers opening hours, directions and borrowing in person. The [AI guide](https://austrian-library-hufs.vercel.app/about) explains genre classification and semantic search.
+
+Search by title, author, call number or shelf location, then filter by language and subject. Smart search also checks translated fields and ranks related books with FAISS. Select a title to see its translation and description.
 
 - A digitalization and AI integration project for the Austrian Library affiliated with the [Department of German](https://deutsch.hufs.ac.kr/deutsch/index.do), [Hankuk University of Foreign Studies (HUFS)](https://www.hufs.ac.kr/hufs/index.do).
 
@@ -44,11 +46,13 @@ A new database starts with an empty catalog. For deployment, set `DATABASE_URL` 
 | `/api/books/?search=Kafka&language=DE&category=Literatur` | Browse or filter the catalog |
 | `/api/books/<book_id>/` | Read a book's details |
 | `/api/books/smart_search/?q=카프카` | Search original and translated fields with semantic ranking |
+| `/api/notices/` | List public notices, newest first |
+| `/api/notices/<notice_id>/` | Read a notice and increment its aggregate view count |
 | `/health/` | Check uptime without accessing the database |
 
 ## Data boundaries
 
-Only the `BOOK` model is exposed. A fresh migration creates the catalog and Django migration history. Existing operational records are outside the application's models and routes. Deploying the app does not erase existing database records.
+The public API exposes selected fields from `BOOK` and `NOTICE`. It omits staff identifiers and replaces the student credits in the opening announcement with team names. The notice table is reused if it already exists. The site does not support accounts, login or circulation records. Deploying the app does not erase existing database records.
 
 Keep private archives under the repository's ignored `.private/` directory, outside Vite and Django static files. Git ignore rules do not encrypt files or remove prior commits.
 

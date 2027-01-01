@@ -72,7 +72,7 @@ a {
 .header-top {
   display: flex;
   justify-content: flex-end;
-  padding: 8px 20px;
+  padding: 10px 20px 8px;
 }
 
 .utility-nav {
@@ -123,6 +123,13 @@ a.site-title {
   margin: 0;
 }
 
+.main-nav {
+  display: flex;
+  gap: clamp(32px, 7vw, 100px);
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
 .main-nav a {
   font-size: 24px;
   color: #ffffff;
@@ -136,21 +143,25 @@ a.site-title {
   text-decoration: underline;
 }
 
-.hero-section {
+.home-page {
   flex: 1;
-  min-height: clamp(300px, 42vw, 600px);
+}
+
+.hero-section {
+  height: 502px;
+  overflow: hidden;
   position: relative;
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  padding: 0 6% 5%;
+  padding: 0 4% 60px;
 }
 
 .main-banner-image {
   position: absolute;
-  inset: 0;
+  bottom: 0;
   width: 100%;
-  height: 100%;
+  height: 600px;
   object-fit: cover;
 }
 
@@ -222,14 +233,120 @@ a.site-title {
   color: white;
 }
 
+.content-sections {
+  padding: 30px clamp(40px, 11vw, 157px) 50px;
+}
+
+.notice-section h2 {
+  padding-bottom: 5px;
+  border-bottom: 1px solid #000;
+  font-size: 34px;
+  font-weight: 400;
+  color: #000;
+}
+
+.info-list, .board-notices {
+  list-style: none;
+}
+
+.info-list {
+  margin-top: 20px;
+  min-height: 200px;
+}
+
+.info-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+
+.info-list a {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.info-list time, .notice-meta {
+  flex-shrink: 0;
+  font-size: 0.9rem;
+  color: #666;
+}
+
+.notice-section a:hover, .board-notices a:hover {
+  color: #004080;
+  text-decoration: underline;
+}
+
+.info-page, .about-page {
+  gap: 32px;
+  overflow-wrap: anywhere;
+}
+
+.info-page img {
+  max-width: 100%;
+  height: auto;
+  margin-top: 20px;
+}
+
+.about-page img {
+  width: min(100%, 485px);
+  height: auto;
+}
+
+.about-page h3 {
+  margin-top: 20px;
+}
+
+.info-page a, .about-page a {
+  color: navy;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.board-notices li {
+  padding: 16px 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.board-notices li > a {
+  font-size: 1.1rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.notice-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
+.notice-content {
+  margin-top: 20px;
+  border-top: 1px solid #ddd;
+  padding-top: 20px;
+  min-height: 200px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notice-back {
+  margin-top: 40px;
+  text-align: center;
+}
+
 .footer {
-  background-color: #63666b;
+  background-color: #9d9fa2;
 }
 
 .footer-content {
   display: flex;
   justify-content: space-between;
-  padding: 24px 30px;
+  padding: 25px 20px;
+  line-height: 1.5;
   color: #ffffff;
   flex-wrap: wrap;
   gap: 20px;
@@ -407,16 +524,35 @@ a.site-title {
   color: white;
 }
 
-.ai-search-btn:disabled, .search-container .rectangle-ai:disabled {
+.ai-search-btn:disabled {
   cursor: default;
   color: #626262;
   border-color: #888;
 }
 
+@media (max-width: 1100px) {
+  .main-nav {
+    gap: clamp(16px, 3vw, 40px);
+  }
+
+  .main-nav a {
+    font-size: 18px;
+  }
+
+  .austrian-library {
+    font-size: 16px;
+  }
+
+  .logo-image {
+    height: 45px;
+  }
+}
+
 @media (max-width: 768px) {
   .header-main {
     padding: 16px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   a.site-title {
@@ -434,6 +570,13 @@ a.site-title {
     height: 36px;
   }
 
+  .main-nav {
+    width: 100%;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
   .main-nav a {
     font-size: 14px;
     white-space: nowrap;
@@ -449,7 +592,12 @@ a.site-title {
   }
 
   .hero-section {
+    height: 300px;
     padding: 0 16px 32px;
+  }
+
+  .main-banner-image {
+    height: 100%;
   }
 
   .search-container {
@@ -470,6 +618,19 @@ a.site-title {
   .main-content {
     padding: 20px 16px 40px;
     gap: 20px;
+  }
+
+  .notice-section h2, .notice-page h1 {
+    font-size: 24px;
+  }
+
+  .info-list li {
+    font-size: 16px;
+  }
+
+  .info-list a {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .footer-content {
