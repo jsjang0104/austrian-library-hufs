@@ -137,12 +137,29 @@ test('home loads only public notices and a search submits only the literal query
   assertPublicRead(calls[2], '/api/notices/');
 });
 
+test('header pairs the Korean library name and menu labels with German translations', async () => {
+  await open('/');
+  const title = document.querySelector('header .site-title');
+  assert.equal(title.getAttribute('href'), '/');
+  assert.match(title.textContent, /^한국외국어대학교 오스트리아 도서관/);
+  assert.equal(title.querySelector('[lang="de"]').textContent, 'Österreichische Bibliothek');
+  const links = [...document.querySelectorAll('header .main-nav a')];
+  assert.deepEqual(links.map(link => [
+    link.getAttribute('href'),
+    link.firstChild.textContent.trim(),
+    link.querySelector('span[lang="de"]')?.textContent.trim(),
+  ]), [
+    ['/search', '자료 검색', 'Katalogsuche'],
+    ['/catalog', '전체 도서', 'Alle Bücher'],
+    ['/board', '공지 사항', 'Mitteilungen'],
+    ['/info', '도서관 안내', 'Bibliotheksinfo'],
+    ['/about', 'AI 도서관', 'KI-Bibliothek'],
+  ]);
+});
+
 test('home links to the public notice detail and board, with no account links', async () => {
   await open('/');
   assert.doesNotMatch(document.querySelector('header').textContent, /회원가입|로그인|내 서재/);
-  for (const page of ['search', 'board', 'info', 'about']) {
-    assert.ok(document.querySelector(`header nav a[href="/${page}"]`));
-  }
   const item = document.querySelector('main a[href="/notice/7"]');
   assert.ok(item.textContent.includes(notice.title));
   await act(async () => item.click());
@@ -250,7 +267,6 @@ function catalogResponse(url) {
 test('the catalog menu opens the collection without a query and requests only the current page', async () => {
   await open('/');
   const menu = document.querySelector('header nav a[href="/catalog"]');
-  assert.equal(menu.textContent.trim(), '전체 도서');
   transport = catalogResponse;
   await act(async () => menu.click());
   assert.equal(document.querySelector('main h1').textContent.trim(), '전체 도서 목록');

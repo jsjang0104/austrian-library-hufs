@@ -185,6 +185,12 @@ a.site-title {
   /* p 태그 기본 마진 제거 */
 }
 
+.header-main span[lang="de"] {
+  display: block;
+  margin-top: 4px;
+  font-weight: 300;
+}
+
 .main-nav {
   display: flex;
   gap: clamp(20px, 16vw - 154px, 74px);
@@ -195,10 +201,16 @@ a.site-title {
 
 .main-nav a {
   white-space: nowrap;
+  text-align: center;
+  line-height: 1.25;
   font-size: 24px;
   color: #ffffff;
   font-weight: 400;
   transition: opacity 0.2s ease-in-out;
+}
+
+.main-nav span[lang="de"] {
+  font-size: max(12px, 0.67em);
 }
 
 .main-nav a:hover,
@@ -658,17 +670,17 @@ a.site-title {
     height: 36px;
   }
 
-  /* 메인 내비게이션: 가로 스크롤 or 줄바꿈 */
+  /* 한글과 독일어를 한 링크 안에서 함께 배치 */
   .main-nav {
-    gap: 12px;
+    gap: 8px;
     flex-wrap: wrap;
-    justify-content: flex-start;
+    justify-content: space-between;
     width: 100%;
   }
 
   .main-nav a {
     font-size: 14px;
-    white-space: nowrap;
+    padding-block: 4px;
   }
 
   /* 유틸리티 내비 */
@@ -738,13 +750,11 @@ a.site-title {
 
 @media (max-width: 425px) {
   .main-nav {
-    justify-content: space-between;
-    gap: 4px;
+    justify-content: center;
   }
 
   .main-nav a {
-    font-size: clamp(12px, 3.65vw, 14px);
-    padding-block: 4px;
+    flex-basis: 30%;
   }
 }
 

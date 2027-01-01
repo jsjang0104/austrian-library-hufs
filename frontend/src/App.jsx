@@ -132,15 +132,16 @@ function Layout() {
           <Link to="/" className="site-title">
             <img src={simbol} alt="오스트리아 도서관 로고" className="logo-image" />
             <p className="austrian-library">
-              Austrian Library<br />Österreichische Bibliothek<br />한국외국어대학교 <strong>오스트리아 도서관</strong>
+              한국외국어대학교 <strong>오스트리아 도서관</strong>
+              <span lang="de">Österreichische Bibliothek</span>
             </p>
           </Link>
           <nav className="main-nav" aria-label="Main Navigation">
-            <Link to="/search">자료 검색</Link>
-            <Link to="/catalog">전체 도서</Link>
-            <Link to="/board">공지 사항</Link>
-            <Link to="/info">도서관 안내</Link>
-            <Link to="/about">AI 도서관</Link>
+            <Link to="/search">자료 검색<span lang="de">Katalogsuche</span></Link>
+            <Link to="/catalog">전체 도서<span lang="de">Alle Bücher</span></Link>
+            <Link to="/board">공지 사항<span lang="de">Mitteilungen</span></Link>
+            <Link to="/info">도서관 안내<span lang="de">Bibliotheksinfo</span></Link>
+            <Link to="/about">AI 도서관<span lang="de">KI-Bibliothek</span></Link>
           </nav>
         </div>
       </header>
