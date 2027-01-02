@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
@@ -66,12 +67,29 @@ class SearchTextFilter(admin.SimpleListFilter):
         return queryset
 
 
+class BookAdminForm(forms.ModelForm):
+    def clean_call_number(self):
+        number = self.cleaned_data["call_number"]
+        if self.instance.pk and number != self.instance.call_number:
+            if self.data.get("_confirm_call_number") != self.instance.call_number:
+                raise forms.ValidationError(
+                    "기존 도서의 청구기호를 변경하려면 변경 내용을 확인해 주세요. "
+                    "새 책은 ‘도서 목록’에서 ‘추가’를 눌러 등록하세요."
+                )
+        return number
+
+
 @admin.register(Book, site=library_admin_site)
 class BookAdmin(ImportExportModelAdmin):
+    form = BookAdminForm
     resource_classes = [BookResource]
     list_display = ("book_id", "call_number", "title", "author", "location", "search_text_preview")
     search_fields = ("title", "author", "call_number")
     list_filter = ("language", "category", SearchTextFilter)
+
+    def render_change_form(self, request, context, **kwargs):
+        context["show_save_and_continue"] = False
+        return super().render_change_form(request, context, **kwargs)
 
     def has_import_permission(self, request):
         return self.has_add_permission(request) and self.has_change_permission(request)

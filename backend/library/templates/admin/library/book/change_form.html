@@ -1,0 +1,18 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block form_top %}
+  {{ block.super }}
+  {% if change and has_change_permission %}
+    <div id="call-number-confirmation">
+      <label>
+        <input type="checkbox" name="_confirm_call_number" autocomplete="off"
+               value="{{ adminform.form.initial.call_number }}"
+               data-book-title="{{ adminform.form.initial.title }}">
+        기존 도서 ‘{{ adminform.form.initial.title }}’의 청구기호({{ adminform.form.initial.call_number }})를 변경할 때만 체크하세요.
+        새 책은 ‘도서 목록’에서 ‘추가’를 눌러 등록하세요.
+      </label>
+    </div>
+    <script defer src="{% static 'library/js/book_change.js' %}"></script>
+  {% endif %}
+{% endblock %}

@@ -85,6 +85,48 @@ class LibraryAdminTests(IsolatedSearchIndexMixin, TestCase):
             "translated_title": "번역 제목", "search_text": "검색용 설명", "_save": "Save",
         }
 
+    def test_book_forms_offer_save_and_add_another_without_continue(self):
+        self.sign_in()
+        book = Book.objects.create(title="First title", call_number="ADMIN-1")
+        base = "/admin/library/book/"
+        for url in (base + "add/", f"{base}{book.pk}/change/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'name="_save"')
+                self.assertContains(response, 'name="_addanother"')
+                self.assertNotContains(response, 'name="_continue"')
+                if url == base + "add/":
+                    self.assertNotContains(response, 'name="_confirm_call_number"')
+                else:
+                    self.assertContains(response, 'name="_confirm_call_number"')
+                    self.assertContains(response, "library/js/book_change.js")
+        self.assertContains(self.client.get("/admin/library/notice/add/"), 'name="_continue"')
+
+    def test_call_number_change_requires_confirmation_for_the_current_book(self):
+        self.sign_in()
+        book = Book.objects.create(title="First title", call_number="ADMIN-1")
+        url = f"/admin/library/book/{book.pk}/change/"
+        data = {**self.book_form(), "call_number": "ADMIN-2", "title": "Second title"}
+        for confirmation in (None, "STALE"):
+            with self.subTest(confirmation=confirmation):
+                if confirmation:
+                    data["_confirm_call_number"] = confirmation
+                response = self.client.post(url, data)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("call_number", response.context["adminform"].form.errors)
+                self.assertNotContains(response, 'name="_continue"')
+                self.assertContains(response, "ADMIN-1")
+                self.assertContains(response, 'value="ADMIN-2"')
+                book.refresh_from_db()
+                self.assertEqual((book.call_number, book.title), ("ADMIN-1", "First title"))
+                self.assertFalse(LogEntry.objects.exists())
+
+        data.pop("_save")
+        data.update(_confirm_call_number="ADMIN-1", _addanother="Save and add another")
+        self.assertRedirects(self.client.post(url, data), "/admin/library/book/add/")
+        book.refresh_from_db()
+        self.assertEqual((book.call_number, book.title), ("ADMIN-2", "Second title"))
+
     def test_book_import_export_and_edit_forms(self):
         self.sign_in()
         base = "/admin/library/book/"
